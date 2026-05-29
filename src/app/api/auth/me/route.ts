@@ -14,7 +14,13 @@ export async function GET() {
       return jsonError('User not found', 404);
     }
 
-    return jsonOk({ user });
+    return jsonOk({
+      user: {
+        userId: user.id,
+        email: user.email,
+        displayName: user.displayName,
+      },
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to load user';
     return jsonError(message, 500);

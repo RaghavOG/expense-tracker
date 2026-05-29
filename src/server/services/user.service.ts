@@ -1,6 +1,13 @@
 import bcrypt from 'bcryptjs';
+import {
+  CATEGORY_LABELS,
+  EXPENSE_CATEGORIES,
+  type ExpenseCategory,
+} from '@/lib/categories';
+import { sanitizeExcludedCategories } from '@/lib/category-spend-settings';
 import { connectDB } from '@/server/db';
 import { User, type IUser } from '@/server/models/user.model';
+import type { CategorySpendSetting } from '@/types/category-spend';
 
 const SALT_ROUNDS = 10;
 
@@ -76,4 +83,92 @@ export async function updateDisplayName(
     throw new Error('User not found');
   }
   return toPublic(doc);
+}
+
+export async function getExcludedFromOverallSpend(userId: string): Promise<ExpenseCategory[]> {
+  await connectDB();
+  const doc = await User.findById(userId).select('excludeFromOverallSpend').exec();
+  if (!doc) return [];
+  return sanitizeExcludedCategories(doc.excludeFromOverallSpend ?? []);
+}
+
+export function buildCategorySpendSettings(
+  excluded: readonly ExpenseCategory[],
+): CategorySpendSetting[] {
+  const excludedSet = new Set(excluded);
+  return EXPENSE_CATEGORIES.map((category) => ({
+    category,
+    label: CATEGORY_LABELS[category],
+    includeInOverall: !excludedSet.has(category),
+  }));
+}
+
+export async function getCategorySpendSettings(userId: string): Promise<CategorySpendSetting[]> {
+  const excluded = await getExcludedFromOverallSpend(userId);
+  return buildCategorySpendSettings(excluded);
+}
+
+export async function updateCategorySpendSettings(
+  userId: string,
+  updates: Array<{ category: ExpenseCategory; includeInOverall: boolean }>,
+): Promise<CategorySpendSetting[]> {
+  await connectDB();
+
+  const excluded = sanitizeExcludedCategories(
+    updates.filter((s) => !s.includeInOverall).map((s) => s.category),
+  );
+
+  const doc = await User.findByIdAndUpdate(
+    userId,
+    { $set: { excludeFromOverallSpend: excluded } },
+    { new: true, runValidators: true },
+  ).exec();
+
+  if (!doc) {
+    throw new Error('User not found');
+  }
+
+  return buildCategorySpendSettings(excluded);
+}
+
+export async function getMonthlyIncomeTarget(userId: string): Promise<number> {
+  await connectDB();
+  const doc = await User.findById(userId).select('monthlyIncomeTarget').exec();
+  return doc?.monthlyIncomeTarget ?? 0;
+}
+
+export async function setMonthlyIncomeTarget(
+  userId: string,
+  monthlyIncomeTarget: number,
+): Promise<number> {
+  await connectDB();
+  const doc = await User.findByIdAndUpdate(
+    userId,
+    { $set: { monthlyIncomeTarget: Math.max(0, monthlyIncomeTarget) } },
+    { new: true },
+  ).exec();
+  if (!doc) {
+    throw new Error('User not found');
+  }
+  return doc.monthlyIncomeTarget;
+}
+
+export async function changePassword(
+  userId: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  await connectDB();
+  const doc = await User.findById(userId).exec();
+  if (!doc) {
+    throw new Error('User not found');
+  }
+
+  const match = await bcrypt.compare(currentPassword, doc.passwordHash);
+  if (!match) {
+    throw new Error('Current password is incorrect');
+  }
+
+  doc.passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+  await doc.save();
 }

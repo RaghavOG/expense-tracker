@@ -5,7 +5,7 @@ export default function BalancesPage() {
     <main className="space-y-4">
       <header>
         <h1 className="text-2xl font-bold tracking-tight">Balances</h1>
-        <p className="text-sm text-muted-foreground">Who owes whom</p>
+        <p className="text-sm text-muted-foreground">Who owes whom & record settlements (₹)</p>
       </header>
       <BalanceView />
     </main>

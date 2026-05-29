@@ -9,7 +9,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { CategorySelect } from '@/components/expenses/category-select';
+import { buildPersonOptions, PersonSelect } from '@/components/expenses/person-select';
 import { DEFAULT_USER, type ExpenseCategory } from '@/lib/constants';
+import type { ContactRecord, PersonOption } from '@/types/contact';
 import { normalizeCategory } from '@/lib/categories';
 import type { ExpenseRaw, ExpenseRecord, ExpenseResolved } from '@/types/expense';
 
@@ -49,6 +51,32 @@ export function ExpenseForm({
   const [expenseDate, setExpenseDate] = useState(() =>
     new Date().toISOString().slice(0, 10),
   );
+  const [selfName, setSelfName] = useState(defaultDisplayName ?? '');
+  const [contacts, setContacts] = useState<ContactRecord[]>([]);
+  const [people, setPeople] = useState<PersonOption[]>([]);
+
+  useEffect(() => {
+    void fetch('/api/contacts')
+      .then((r) => r.json())
+      .then(
+        (json: ApiResponse<{ contacts: ContactRecord[]; selfName: string }>) => {
+          if (!json.success) return;
+          setContacts(json.data.contacts);
+          setSelfName((prev) => prev || json.data.selfName);
+        },
+      )
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    const extra = [
+      paidBy,
+      ...participants.map((p) => p.person),
+      initialRecord?.paidBy,
+      ...(initialRecord?.splits.map((s) => s.person) ?? []),
+    ].filter(Boolean) as string[];
+    setPeople(buildPersonOptions(selfName || defaultDisplayName || DEFAULT_USER, contacts, extra));
+  }, [selfName, defaultDisplayName, contacts, paidBy, participants, initialRecord]);
 
   useEffect(() => {
     if (isEdit || defaultDisplayName) return;
@@ -56,8 +84,10 @@ export function ExpenseForm({
       .then((r) => r.json())
       .then((json: ApiResponse<{ user: { displayName: string } }>) => {
         if (json.success) {
-          setPaidBy(json.data.user.displayName);
-          setParticipants([{ person: json.data.user.displayName, amount: '' }]);
+          const name = json.data.user.displayName;
+          setSelfName(name);
+          setPaidBy(name);
+          setParticipants([{ person: name, amount: '' }]);
         }
       })
       .catch(() => undefined);
@@ -91,7 +121,9 @@ export function ExpenseForm({
   }
 
   function addParticipant() {
-    setParticipants((rows) => [...rows, { person: '', amount: '' }]);
+    const used = new Set(participants.map((p) => p.person.trim().toLowerCase()));
+    const next = people.find((p) => !used.has(p.name.toLowerCase()));
+    setParticipants((rows) => [...rows, { person: next?.name ?? '', amount: '' }]);
   }
 
   function removeParticipant(index: number) {
@@ -243,7 +275,18 @@ export function ExpenseForm({
 
           <div className="grid gap-2">
             <Label htmlFor="paidBy">Paid by</Label>
-            <Input id="paidBy" value={paidBy} onChange={(e) => setPaidBy(e.target.value)} />
+            <PersonSelect
+              id="paidBy"
+              value={paidBy}
+              onChange={setPaidBy}
+              people={people}
+              placeholder="Who paid?"
+            />
+            {people.length <= 1 && (
+              <p className="text-xs text-muted-foreground">
+                Add people in Settings → Linked people
+              </p>
+            )}
           </div>
 
           <div className="grid gap-2">
@@ -286,10 +329,11 @@ export function ExpenseForm({
           <div className="space-y-2">
             {participants.map((row, index) => (
               <div key={index} className="flex gap-2">
-                <Input
-                  placeholder="Name"
+                <PersonSelect
                   value={row.person}
-                  onChange={(e) => updateParticipant(index, 'person', e.target.value)}
+                  onChange={(name) => updateParticipant(index, 'person', name)}
+                  people={people}
+                  placeholder="Select person"
                 />
                 {splitType === 'custom' && (
                   <Input

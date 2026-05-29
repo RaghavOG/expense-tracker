@@ -86,7 +86,7 @@ export function BudgetManager() {
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Set monthly limit</CardTitle>
+          <CardTitle className="text-base">Set monthly spending limit (₹)</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSave} className="space-y-4">

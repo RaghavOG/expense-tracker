@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
-import { AppHeader } from '@/components/layout/app-header';
-import { MobileNav } from '@/components/layout/mobile-nav';
+import { AppShell } from '@/components/layout/app-shell';
+import { StoreProvider } from '@/components/providers/store-provider';
 import { ThemeProvider } from '@/components/theme/theme-provider';
-import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { ToastProvider } from '@/components/ui/toast';
 import { getSessionUser } from '@/lib/auth/server-session';
 import './globals.css';
@@ -29,21 +28,13 @@ export default async function RootLayout({
   return (
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <body className={`${inter.className} min-h-screen bg-background text-foreground antialiased`}>
-        <ThemeProvider>
-          <ToastProvider>
-            <div className="mx-auto min-h-screen max-w-lg pb-20 px-4 pt-4">
-              {session ? (
-                <AppHeader email={session.email} displayName={session.displayName} />
-              ) : (
-                <div className="flex justify-end mb-2">
-                  <ThemeToggle />
-                </div>
-              )}
-              {children}
-            </div>
-            {session && <MobileNav />}
-          </ToastProvider>
-        </ThemeProvider>
+        <StoreProvider>
+          <ThemeProvider>
+            <ToastProvider>
+              <AppShell serverSession={session}>{children}</AppShell>
+            </ToastProvider>
+          </ThemeProvider>
+        </StoreProvider>
       </body>
     </html>
   );

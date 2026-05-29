@@ -28,6 +28,8 @@ Users are stored in **MongoDB** (hashed passwords). On first visit:
 
 Set `AUTH_SECRET` or `NEXTAUTH_SECRET` in `.env` for session cookies.
 
+Sessions last **7 days** (httpOnly cookie + Redux Persist for client auth state).
+
 Each user only sees their own expenses and budgets.
 
 ## Scripts
@@ -40,6 +42,8 @@ Each user only sees their own expenses and budgets.
 | `npm run type-check` | TypeScript check |
 | `npm run test` | Unit tests (split + ledger) |
 | `npm run lint` | ESLint |
+| `npm run db:flush -- --confirm` | Delete all users, expenses, budgets (dev) |
+| `npm run db:flush -- --confirm --keep-users` | Clear expenses & budgets only |
 
 ## Features
 

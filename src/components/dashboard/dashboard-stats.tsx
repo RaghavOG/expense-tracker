@@ -1,10 +1,16 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { filterForOverallSpend } from '@/lib/category-spend-settings';
 import { getSessionUser } from '@/lib/auth/server-session';
 import { formatCurrency } from '@/lib/format';
 import { connectDB } from '@/server/db';
 import { listExpenses, sumUserShare } from '@/server/services/expense.service';
+import { listIncome, sumIncome } from '@/server/services/income.service';
+import {
+  getExcludedFromOverallSpend,
+  getMonthlyIncomeTarget,
+} from '@/server/services/user.service';
 
 function startOfDay(d: Date): Date {
   const x = new Date(d);
@@ -16,9 +22,15 @@ function startOfMonth(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), 1);
 }
 
+function endOfMonth(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
+}
+
 export async function DashboardStats() {
   let daily = 0;
-  let monthly = 0;
+  let monthlySpend = 0;
+  let monthlyIncome = 0;
+  let incomeTarget = 0;
   let count = 0;
   let dbError: string | null = null;
 
@@ -28,16 +40,33 @@ export async function DashboardStats() {
     if (!session) return null;
 
     const now = new Date();
-    const todayExpenses = await listExpenses(session.userId, { from: startOfDay(now) });
-    const monthExpenses = await listExpenses(session.userId, { from: startOfMonth(now) });
+    const excluded = await getExcludedFromOverallSpend(session.userId);
+    const todayExpenses = filterForOverallSpend(
+      await listExpenses(session.userId, { from: startOfDay(now) }),
+      excluded,
+    );
+    const monthExpenses = filterForOverallSpend(
+      await listExpenses(session.userId, { from: startOfMonth(now) }),
+      excluded,
+    );
     const all = await listExpenses(session.userId);
+    const monthIncomeList = await listIncome(session.userId, {
+      from: startOfMonth(now),
+      to: endOfMonth(now),
+    });
 
     daily = sumUserShare(todayExpenses, session.displayName);
-    monthly = sumUserShare(monthExpenses, session.displayName);
+    monthlySpend = sumUserShare(monthExpenses, session.displayName);
+    monthlyIncome = sumIncome(monthIncomeList);
+    incomeTarget = await getMonthlyIncomeTarget(session.userId);
     count = all.length;
   } catch (e) {
     dbError = e instanceof Error ? e.message : 'Database unavailable';
   }
+
+  const netMonth = Math.round((monthlyIncome - monthlySpend) * 100) / 100;
+  const incomePercent =
+    incomeTarget > 0 ? Math.min(100, Math.round((monthlyIncome / incomeTarget) * 100)) : null;
 
   return (
     <div className="space-y-4">
@@ -52,7 +81,9 @@ export async function DashboardStats() {
       <div className="grid grid-cols-2 gap-3">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Today</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Spent today
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold">{formatCurrency(daily)}</p>
@@ -60,23 +91,84 @@ export async function DashboardStats() {
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">This month</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Income this month
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">{formatCurrency(monthly)}</p>
+            <p className="text-2xl font-bold text-green-700 dark:text-green-400">
+              {formatCurrency(monthlyIncome)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Spent this month
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-bold">{formatCurrency(monthlySpend)}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Net this month
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p
+              className={`text-2xl font-bold ${
+                netMonth >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'
+              }`}
+            >
+              {netMonth >= 0 ? '+' : ''}
+              {formatCurrency(netMonth)}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">Income − spending</p>
           </CardContent>
         </Card>
       </div>
 
+      {incomeTarget > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Monthly income target</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <p className="text-sm">
+              {formatCurrency(monthlyIncome)} / {formatCurrency(incomeTarget)}
+              {incomePercent !== null && (
+                <span className="text-muted-foreground"> ({incomePercent}%)</span>
+              )}
+            </p>
+            {incomePercent !== null && (
+              <div className="h-2 rounded-full bg-muted overflow-hidden">
+                <div
+                  className="h-full bg-green-600 transition-all"
+                  style={{ width: `${incomePercent}%` }}
+                />
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
-        <CardContent className="flex items-center justify-between p-4">
+        <CardContent className="flex items-center justify-between p-4 gap-2">
           <div>
-            <p className="text-sm text-muted-foreground">Total expenses</p>
+            <p className="text-sm text-muted-foreground">Total expense entries</p>
             <p className="text-xl font-semibold">{count}</p>
           </div>
-          <Button asChild>
-            <Link href="/add">Add expense</Link>
-          </Button>
+          <div className="flex flex-col gap-2">
+            <Button asChild size="sm">
+              <Link href="/add">Add</Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/budgets">Budgets</Link>
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>

@@ -1,4 +1,5 @@
 import { SignJWT, jwtVerify } from 'jose';
+import { SESSION_MAX_AGE_DAYS } from '@/lib/auth/session-constants';
 import { getAuthSecret } from '@/lib/env';
 import type { SessionUser } from '@/types/session';
 
@@ -16,7 +17,7 @@ export async function createSessionToken(user: SessionUser): Promise<string> {
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime('7d')
+    .setExpirationTime(`${SESSION_MAX_AGE_DAYS}d`)
     .sign(secretKey());
 }
 

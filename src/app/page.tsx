@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic';
+
 import { BudgetAlerts } from '@/components/dashboard/budget-alerts';
 import { ChartsSection } from '@/components/dashboard/charts-section';
 import { DashboardStats } from '@/components/dashboard/dashboard-stats';

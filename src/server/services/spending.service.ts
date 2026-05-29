@@ -1,3 +1,4 @@
+import { filterForOverallSpend } from '@/lib/category-spend-settings';
 import { aggregateByGroup, CATEGORY_COLORS, getCategoryColor, getCategoryLabel, normalizeCategory, type ExpenseCategory } from '@/lib/categories';
 import {
   aggregateUserSpendByCategory,
@@ -6,6 +7,7 @@ import {
   topCategory,
 } from '@/lib/spending';
 import { listExpenses } from '@/server/services/expense.service';
+import { getExcludedFromOverallSpend } from '@/server/services/user.service';
 import type { ChartPayload } from '@/types/chart';
 import type { SpendingStats } from '@/types/insights';
 import type { ExpenseRecord } from '@/types/expense';
@@ -35,15 +37,23 @@ export async function getMonthlySpendingStats(
   displayName: string,
   reference: Date = new Date(),
 ): Promise<SpendingStats> {
-  const monthExpenses = await listExpenses(userId, {
-    from: startOfMonth(reference),
-    to: endOfMonth(reference),
-  });
+  const excluded = await getExcludedFromOverallSpend(userId);
 
-  const prevExpenses = await listExpenses(userId, {
-    from: startOfPreviousMonth(reference),
-    to: endOfPreviousMonth(reference),
-  });
+  const monthExpenses = filterForOverallSpend(
+    await listExpenses(userId, {
+      from: startOfMonth(reference),
+      to: endOfMonth(reference),
+    }),
+    excluded,
+  );
+
+  const prevExpenses = filterForOverallSpend(
+    await listExpenses(userId, {
+      from: startOfPreviousMonth(reference),
+      to: endOfPreviousMonth(reference),
+    }),
+    excluded,
+  );
 
   const byCategory = aggregateUserSpendByCategory(monthExpenses, displayName);
   const totalSpent = sumCategories(byCategory);
@@ -89,7 +99,11 @@ export async function getDailySpendingSeries(
   start.setDate(start.getDate() - (days - 1));
   start.setHours(0, 0, 0, 0);
 
-  const expenses = await listExpenses(userId, { from: start, to: end });
+  const excluded = await getExcludedFromOverallSpend(userId);
+  const expenses = filterForOverallSpend(
+    await listExpenses(userId, { from: start, to: end }),
+    excluded,
+  );
   const points: ChartPayload['daily'] = [];
 
   for (let i = 0; i < days; i++) {

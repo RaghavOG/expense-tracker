@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic';
+
 import { SpendingGraphs } from '@/components/charts/spending-graphs';
 import { getSessionUser } from '@/lib/auth/server-session';
 import { connectDB } from '@/server/db';

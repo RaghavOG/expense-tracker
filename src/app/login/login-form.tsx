@@ -6,15 +6,20 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/toast';
+import { toSessionUser, type ApiUser } from '@/lib/auth/client-auth';
+import { setUser } from '@/store/auth-slice';
+import { useAppDispatch } from '@/store/hooks';
 
 type AuthResponse =
-  | { success: true; data: { user: { email: string; displayName: string } } }
+  | { success: true; data: { user: ApiUser } }
   | { success: false; error: string };
 
 export function LoginForm() {
   const searchParams = useSearchParams();
+  const dispatch = useAppDispatch();
   const { show } = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -39,6 +44,7 @@ export function LoginForm() {
         return;
       }
 
+      dispatch(setUser(toSessionUser(json.data.user)));
       show(`Welcome, ${json.data.user.displayName}`, 'success');
       const from = searchParams.get('from') || '/';
       window.location.href = from;
@@ -75,9 +81,8 @@ export function LoginForm() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
-              <Input
+              <PasswordInput
                 id="password"
-                type="password"
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

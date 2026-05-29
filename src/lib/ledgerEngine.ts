@@ -26,6 +26,33 @@ export function computeNetBalances(expenses: ExpenseResolved[]): Record<string, 
   return balances;
 }
 
+export type SettlementAdjustment = {
+  fromPerson: string;
+  toPerson: string;
+  amount: number;
+};
+
+/** Apply recorded settlements: payer (from) reduces debt, receiver (to) reduces credit. */
+export function applySettlementsToBalances(
+  balances: Record<string, number>,
+  settlements: SettlementAdjustment[],
+): Record<string, number> {
+  const result = { ...balances };
+
+  function ensure(person: string) {
+    if (!(person in result)) result[person] = 0;
+  }
+
+  for (const s of settlements) {
+    ensure(s.fromPerson);
+    ensure(s.toPerson);
+    result[s.fromPerson] = Math.round((result[s.fromPerson] + s.amount) * 100) / 100;
+    result[s.toPerson] = Math.round((result[s.toPerson] - s.amount) * 100) / 100;
+  }
+
+  return result;
+}
+
 export function computePairwiseDebts(balances: Record<string, number>): Array<{ from: string; to: string; amount: number }> {
   // simple greedy algorithm: debtors (negative) pay creditors (positive)
   const creditors: Array<{ person: string; amount: number }> = [];

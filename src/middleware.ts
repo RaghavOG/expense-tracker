@@ -13,15 +13,23 @@ const PUBLIC_PATHS = [
 
 function isPublic(pathname: string): boolean {
   if (PUBLIC_PATHS.includes(pathname)) return true;
-  if (pathname.startsWith('/_next')) return true;
-  if (pathname.startsWith('/favicon')) return true;
   return false;
+}
+
+/** Never run auth on Next.js assets or static files. */
+function isStaticAsset(pathname: string): boolean {
+  return (
+    pathname.startsWith('/_next/static') ||
+    pathname.startsWith('/_next/image') ||
+    pathname.startsWith('/favicon') ||
+    /\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|woff2?)$/i.test(pathname)
+  );
 }
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (isPublic(pathname)) {
+  if (isStaticAsset(pathname) || isPublic(pathname)) {
     return NextResponse.next();
   }
 
@@ -49,8 +57,8 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     /*
-     * Run auth on pages/API only — never on Next.js assets (fixes 404 on main-app.js).
+     * Auth on pages/API only. Exclude _next/static and _next/image (Next.js default).
      */
-    '/((?!_next|favicon.ico|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)',
   ],
 };

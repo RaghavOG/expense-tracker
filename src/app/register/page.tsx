@@ -5,14 +5,19 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/toast';
+import { toSessionUser, type ApiUser } from '@/lib/auth/client-auth';
+import { setUser } from '@/store/auth-slice';
+import { useAppDispatch } from '@/store/hooks';
 
 type AuthResponse =
-  | { success: true; data: { user: { email: string; displayName: string } } }
+  | { success: true; data: { user: ApiUser } }
   | { success: false; error: string };
 
 export default function RegisterPage() {
+  const dispatch = useAppDispatch();
   const { show } = useToast();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -42,6 +47,7 @@ export default function RegisterPage() {
         return;
       }
 
+      dispatch(setUser(toSessionUser(json.data.user)));
       show(`Account created. Welcome, ${json.data.user.displayName}!`, 'success');
       window.location.href = '/';
     } catch {
@@ -89,9 +95,8 @@ export default function RegisterPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
-                <Input
+                <PasswordInput
                   id="password"
-                  type="password"
                   autoComplete="new-password"
                   minLength={6}
                   value={password}

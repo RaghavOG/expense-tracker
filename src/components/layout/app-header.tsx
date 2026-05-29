@@ -1,10 +1,12 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { useToast } from '@/components/ui/toast';
+import { clearUser } from '@/store/auth-slice';
+import { useAppDispatch } from '@/store/hooks';
+import { persistor } from '@/store/store';
 
 type AppHeaderProps = {
   email: string;
@@ -12,11 +14,13 @@ type AppHeaderProps = {
 };
 
 export function AppHeader({ email, displayName }: AppHeaderProps) {
-  const router = useRouter();
+  const dispatch = useAppDispatch();
   const { show } = useToast();
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST' });
+    dispatch(clearUser());
+    await persistor.purge();
     show('Logged out', 'default');
     window.location.href = '/login';
   }

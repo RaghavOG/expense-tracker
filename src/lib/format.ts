@@ -1,9 +1,11 @@
+/** Always display amounts in Indian Rupees (₹), never USD. */
 export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
+  const formatted = new Intl.NumberFormat('en-IN', {
+    minimumFractionDigits: 0,
     maximumFractionDigits: 2,
-  }).format(amount);
+  }).format(Math.abs(amount));
+  const sign = amount < 0 ? '-' : '';
+  return `${sign}₹${formatted}`;
 }
 
 export function formatDate(date: Date | string): string {

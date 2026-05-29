@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { jsonError, jsonOk } from '@/lib/api-response';
 import { getApiSession, unauthorizedResponse } from '@/lib/auth/api-session';
+import { SESSION_MAX_AGE_SECONDS } from '@/lib/auth/session-constants';
 import { SESSION_COOKIE, createSessionToken } from '@/lib/auth/session';
 import { sessionCookieOptions } from '@/lib/cookie-options';
 import { UpdateProfileSchema } from '@/server/schemas/auth.schema';
@@ -24,7 +25,7 @@ export async function PATCH(request: Request) {
     });
 
     const response = jsonOk({ user });
-    response.cookies.set(SESSION_COOKIE, token, sessionCookieOptions(60 * 60 * 24 * 7));
+    response.cookies.set(SESSION_COOKIE, token, sessionCookieOptions(SESSION_MAX_AGE_SECONDS));
     return response;
   } catch (err) {
     if (err instanceof z.ZodError) {
