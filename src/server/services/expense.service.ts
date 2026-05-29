@@ -1,0 +1,139 @@
+import mongoose from 'mongoose';
+import { normalizeCategory } from '@/lib/categories';
+import { resolveSplits } from '@/lib/splitResolver';
+import { connectDB } from '@/server/db';
+import { Expense, type IExpense } from '@/server/models/expense.model';
+import { ExpenseRawSchema } from '@/server/schemas/expense.schema';
+import type { ExpenseRaw, ExpenseRecord, ExpenseResolved } from '@/types/expense';
+
+function toRecord(doc: IExpense): ExpenseRecord {
+  return {
+    id: doc._id.toString(),
+    totalAmount: doc.totalAmount,
+    category: doc.category,
+    paidBy: doc.paidBy,
+    splits: doc.splits.map((s) => ({ person: s.person, amount: s.amount })),
+    note: doc.note,
+    createdAt: doc.createdAt,
+  };
+}
+
+function toResolved(doc: IExpense): ExpenseResolved {
+  const { id: _id, ...rest } = toRecord(doc);
+  return rest;
+}
+
+export async function createExpense(userId: string, raw: ExpenseRaw): Promise<ExpenseRecord> {
+  await connectDB();
+  const parsed = ExpenseRawSchema.parse(raw);
+  const resolved = resolveSplits(parsed);
+
+  const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
+  const duplicate = await Expense.findOne({
+    userId,
+    totalAmount: resolved.totalAmount,
+    paidBy: resolved.paidBy,
+    category: resolved.category,
+    createdAt: { $gte: fiveMinAgo },
+  }).lean();
+
+  if (duplicate) {
+    throw new Error('Duplicate expense detected. Same amount, payer, and category within 5 minutes.');
+  }
+
+  const doc = await Expense.create({ ...resolved, userId });
+  return toRecord(doc);
+}
+
+export type ListExpensesOptions = {
+  category?: string;
+  from?: Date;
+  to?: Date;
+  search?: string;
+  limit?: number;
+};
+
+export async function listExpenses(
+  userId: string,
+  options: ListExpensesOptions = {},
+): Promise<ExpenseRecord[]> {
+  await connectDB();
+
+  const filter: Record<string, unknown> = { userId };
+
+  if (options.category) {
+    filter.category = normalizeCategory(options.category);
+  }
+  if (options.from || options.to) {
+    filter.createdAt = {};
+    if (options.from) {
+      (filter.createdAt as Record<string, Date>).$gte = options.from;
+    }
+    if (options.to) {
+      (filter.createdAt as Record<string, Date>).$lte = options.to;
+    }
+  }
+
+  if (options.search?.trim()) {
+    const q = options.search.trim();
+    const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = [
+      { note: regex },
+      { paidBy: regex },
+      { category: regex },
+      { 'splits.person': regex },
+    ];
+  }
+
+  const limit = options.limit ?? 200;
+  const docs = await Expense.find(filter).sort({ createdAt: -1 }).limit(limit).exec();
+  return docs.map(toRecord);
+}
+
+export async function getExpenseById(
+  userId: string,
+  id: string,
+): Promise<ExpenseRecord | null> {
+  await connectDB();
+  if (!mongoose.isValidObjectId(id)) return null;
+  const doc = await Expense.findOne({ _id: id, userId }).exec();
+  return doc ? toRecord(doc) : null;
+}
+
+export async function updateExpense(
+  userId: string,
+  id: string,
+  raw: ExpenseRaw,
+): Promise<ExpenseRecord> {
+  await connectDB();
+  if (!mongoose.isValidObjectId(id)) {
+    throw new Error('Invalid expense id');
+  }
+  const parsed = ExpenseRawSchema.parse(raw);
+  const resolved = resolveSplits(parsed);
+  const doc = await Expense.findOneAndUpdate({ _id: id, userId }, resolved, { new: true }).exec();
+  if (!doc) {
+    throw new Error('Expense not found');
+  }
+  return toRecord(doc);
+}
+
+export async function deleteExpense(userId: string, id: string): Promise<boolean> {
+  await connectDB();
+  if (!mongoose.isValidObjectId(id)) return false;
+  const result = await Expense.deleteOne({ _id: id, userId });
+  return result.deletedCount > 0;
+}
+
+export async function getAllResolvedForUser(userId: string): Promise<ExpenseResolved[]> {
+  await connectDB();
+  const docs = await Expense.find({ userId }).sort({ createdAt: -1 }).exec();
+  return docs.map(toResolved);
+}
+
+export function sumUserShare(expenses: ExpenseRecord[], person: string): number {
+  return expenses.reduce((sum, exp) => {
+    const share = exp.splits.find((s) => s.person === person)?.amount ?? 0;
+    return sum + share;
+  }, 0);
+}

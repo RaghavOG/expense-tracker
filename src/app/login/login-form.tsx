@@ -1,0 +1,101 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/components/ui/toast';
+
+type AuthResponse =
+  | { success: true; data: { user: { email: string; displayName: string } } }
+  | { success: false; error: string };
+
+export function LoginForm() {
+  const searchParams = useSearchParams();
+  const { show } = useToast();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    show('Signing in…', 'default');
+
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ email: email.trim(), password }),
+      });
+
+      const json = (await res.json()) as AuthResponse;
+      if (!res.ok || !json.success) {
+        show(json.success === false ? json.error : 'Login failed', 'error');
+        return;
+      }
+
+      show(`Welcome, ${json.data.user.displayName}`, 'success');
+      const from = searchParams.get('from') || '/';
+      window.location.href = from;
+    } catch {
+      show('Network error — is the server running?', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="w-full max-w-sm space-y-6 mx-auto">
+      <div className="text-center space-y-1">
+        <h1 className="text-2xl font-bold tracking-tight">Expense Tracker</h1>
+        <p className="text-sm text-muted-foreground">Sign in to your account</p>
+      </div>
+
+      <Card className="shadow-md">
+        <CardHeader>
+          <CardTitle className="text-base">Login</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? 'Signing in…' : 'Sign in'}
+            </Button>
+          </form>
+          <p className="text-sm text-center text-muted-foreground mt-4">
+            No account?{' '}
+            <Link href="/register" className="font-medium text-foreground underline">
+              Create one
+            </Link>
+          </p>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

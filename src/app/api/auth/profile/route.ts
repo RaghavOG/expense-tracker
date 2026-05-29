@@ -1,0 +1,36 @@
+import { z } from 'zod';
+import { jsonError, jsonOk } from '@/lib/api-response';
+import { getApiSession, unauthorizedResponse } from '@/lib/auth/api-session';
+import { SESSION_COOKIE, createSessionToken } from '@/lib/auth/session';
+import { sessionCookieOptions } from '@/lib/cookie-options';
+import { UpdateProfileSchema } from '@/server/schemas/auth.schema';
+import { updateDisplayName } from '@/server/services/user.service';
+
+export async function PATCH(request: Request) {
+  try {
+    const session = await getApiSession();
+    if (!session) {
+      return unauthorizedResponse();
+    }
+
+    const body: unknown = await request.json();
+    const { displayName } = UpdateProfileSchema.parse(body);
+    const user = await updateDisplayName(session.userId, displayName);
+
+    const token = await createSessionToken({
+      userId: user.id,
+      email: user.email,
+      displayName: user.displayName,
+    });
+
+    const response = jsonOk({ user });
+    response.cookies.set(SESSION_COOKIE, token, sessionCookieOptions(60 * 60 * 24 * 7));
+    return response;
+  } catch (err) {
+    if (err instanceof z.ZodError) {
+      return jsonError(err.errors.map((e) => e.message).join('; '), 400);
+    }
+    const message = err instanceof Error ? err.message : 'Update failed';
+    return jsonError(message, 500);
+  }
+}

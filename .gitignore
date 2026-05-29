@@ -1,0 +1,68 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# next.js
+/.next/
+/out/
+
+.next/
+
+# production
+/build
+
+# env files (VERY IMPORTANT)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# testing
+/coverage
+
+# misc
+*.pem
+
+# vercel
+.vercel
+
+# turbo (if you use turborepo)
+.turbo
+
+# docker (optional, depends on setup)
+docker-compose.override.yml
+
+# local db / sqlite (if used)
+*.sqlite
+*.db
+
+# uploads / temp storage
+/uploads
+/tmp
+
+# lock files (keep ONE depending on your package manager)
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
