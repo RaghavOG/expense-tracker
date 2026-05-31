@@ -12,20 +12,23 @@ type AppShellProps = {
   serverSession: SessionUser | null;
 };
 
+/** Mobile-only shell: max 512px, bottom nav safe area */
 export function AppShell({ children, serverSession }: AppShellProps) {
   const persistedUser = useAppSelector(selectAuthUser);
   const session = persistedUser ?? serverSession;
 
   return (
-    <div className="mx-auto min-h-screen max-w-lg pb-20 px-4 pt-4">
-      {session ? (
-        <AppHeader email={session.email} displayName={session.displayName} />
-      ) : (
-        <div className="flex justify-end mb-2">
-          <ThemeToggle />
-        </div>
-      )}
-      {children}
+    <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-lg flex-col bg-background">
+      <div className="flex flex-1 flex-col px-4 pb-24 pt-3">
+        {session ? (
+          <AppHeader email={session.email} displayName={session.displayName} />
+        ) : (
+          <div className="mb-3 flex justify-end">
+            <ThemeToggle />
+          </div>
+        )}
+        <main className="flex-1">{children}</main>
+      </div>
       {session && <MobileNav />}
     </div>
   );

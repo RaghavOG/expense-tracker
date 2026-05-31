@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { CategorySelect } from '@/components/expenses/category-select';
+import { SegmentTabs } from '@/components/ui/segment-tabs';
 import { buildPersonOptions, PersonSelect } from '@/components/expenses/person-select';
 import { DEFAULT_USER, type ExpenseCategory } from '@/lib/constants';
 import type { ContactRecord, PersonOption } from '@/types/contact';
@@ -306,24 +307,14 @@ export function ExpenseForm({
 
           <div className="space-y-2">
             <Label>Split</Label>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={splitType === 'equal' ? 'default' : 'outline'}
-                onClick={() => setSplitType('equal')}
-              >
-                Equal
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={splitType === 'custom' ? 'default' : 'outline'}
-                onClick={() => setSplitType('custom')}
-              >
-                Custom
-              </Button>
-            </div>
+            <SegmentTabs
+              options={[
+                { value: 'equal', label: 'Equal' },
+                { value: 'custom', label: 'Custom' },
+              ]}
+              value={splitType}
+              onChange={setSplitType}
+            />
           </div>
 
           <div className="space-y-2">

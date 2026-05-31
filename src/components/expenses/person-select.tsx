@@ -56,7 +56,7 @@ export function PersonSelect({
     <select
       id={id}
       className={cn(
-        'flex h-10 w-full rounded-lg border border-input bg-background px-3 text-sm',
+        'flex h-10 w-full rounded-md border border-input bg-background px-3.5 text-base shadow-hairline',
         className,
       )}
       value={hasValue && (valueInList || value) ? value : ''}

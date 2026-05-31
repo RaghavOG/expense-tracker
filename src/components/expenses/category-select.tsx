@@ -21,7 +21,10 @@ export function CategorySelect({ id, value, onChange, className }: CategorySelec
   return (
     <select
       id={id}
-      className={className ?? 'flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm'}
+      className={
+        className ??
+        'flex h-10 w-full rounded-md border border-input bg-background px-3.5 text-base shadow-hairline'
+      }
       value={value}
       onChange={(e) => onChange(e.target.value as ExpenseCategory)}
     >

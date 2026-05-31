@@ -1,13 +1,11 @@
 import { ExpenseList } from '@/components/expenses/expense-list';
+import { PageHeader } from '@/components/layout/page-header';
 
 export default function ExpensesPage() {
   return (
-    <main className="space-y-4">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight">Expenses</h1>
-        <p className="text-sm text-muted-foreground">Filter by category</p>
-      </header>
+    <div className="space-y-5">
+      <PageHeader title="Expenses" description="Search and filter your spending." />
       <ExpenseList />
-    </main>
+    </div>
   );
 }

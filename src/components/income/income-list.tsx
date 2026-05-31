@@ -63,7 +63,7 @@ export function IncomeList() {
               className="flex items-start justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm"
             >
               <div>
-                <p className="font-medium text-green-700 dark:text-green-400">
+                <p className="font-medium text-success">
                   +{formatCurrency(item.amount)}
                 </p>
                 <p className="text-muted-foreground">

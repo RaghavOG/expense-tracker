@@ -35,17 +35,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ toasts, show, dismiss }}>
       {children}
-      <div className="fixed top-4 left-0 right-0 z-[100] flex flex-col items-center gap-2 px-4 pointer-events-none">
+      <div className="pointer-events-none fixed inset-x-0 top-3 z-[100] mx-auto flex max-w-lg flex-col gap-2 px-4">
         {toasts.map((t) => (
           <div
             key={t.id}
             role="alert"
             className={cn(
-              'pointer-events-auto max-w-sm w-full rounded-md border px-4 py-3 text-sm shadow-lg',
-              t.variant === 'success' &&
-                'border-green-200 bg-green-50 text-green-900 dark:border-green-800 dark:bg-green-950 dark:text-green-100',
-              t.variant === 'error' && 'border-destructive/50 bg-destructive/10 text-destructive',
-              t.variant === 'default' && 'border-border bg-background text-foreground',
+              'pointer-events-auto w-full rounded-lg border px-4 py-3 text-sm shadow-soft',
+              t.variant === 'success' && 'border-success/30 bg-card text-foreground',
+              t.variant === 'error' && 'border-destructive/40 bg-card text-destructive',
+              t.variant === 'default' && 'border-hairline bg-card text-foreground',
             )}
           >
             {t.message}

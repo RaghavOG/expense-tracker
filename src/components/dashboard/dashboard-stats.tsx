@@ -81,46 +81,46 @@ export async function DashboardStats() {
       <div className="grid grid-cols-2 gap-3">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Spent today
-            </CardTitle>
+            </p>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">{formatCurrency(daily)}</p>
+            <p className="font-display text-2xl tracking-tight">{formatCurrency(daily)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Income this month
-            </CardTitle>
+            </p>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold text-green-700 dark:text-green-400">
+            <p className="font-display text-2xl tracking-tight text-success">
               {formatCurrency(monthlyIncome)}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Spent this month
-            </CardTitle>
+            </p>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">{formatCurrency(monthlySpend)}</p>
+            <p className="font-display text-2xl tracking-tight">{formatCurrency(monthlySpend)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Net this month
-            </CardTitle>
+            </p>
           </CardHeader>
           <CardContent>
             <p
-              className={`text-2xl font-bold ${
-                netMonth >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'
+              className={`font-display text-2xl tracking-tight ${
+                netMonth >= 0 ? 'text-success' : 'text-destructive'
               }`}
             >
               {netMonth >= 0 ? '+' : ''}
@@ -134,7 +134,7 @@ export async function DashboardStats() {
       {incomeTarget > 0 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Monthly income target</CardTitle>
+            <CardTitle className="font-sans text-sm font-medium">Monthly income target</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             <p className="text-sm">
@@ -146,7 +146,7 @@ export async function DashboardStats() {
             {incomePercent !== null && (
               <div className="h-2 rounded-full bg-muted overflow-hidden">
                 <div
-                  className="h-full bg-green-600 transition-all"
+                  className="h-full bg-primary transition-all"
                   style={{ width: `${incomePercent}%` }}
                 />
               </div>

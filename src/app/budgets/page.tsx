@@ -1,18 +1,19 @@
 import { BudgetManager } from '@/components/budgets/budget-manager';
+import { PageHeader } from '@/components/layout/page-header';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { MonthlyIncomeSettings } from '@/components/settings/monthly-income-settings';
 
 export default function BudgetsPage() {
   return (
-    <main className="space-y-4">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight">Budgets</h1>
-        <p className="text-sm text-muted-foreground">Monthly income target & spending limits (₹)</p>
-      </header>
+    <div className="space-y-5">
+      <PageHeader
+        title="Budgets"
+        description="Monthly income target and spending limits in ₹."
+      />
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Monthly income target</CardTitle>
+          <CardTitle className="font-sans text-base font-medium">Monthly income target</CardTitle>
         </CardHeader>
         <CardContent>
           <MonthlyIncomeSettings />
@@ -20,6 +21,6 @@ export default function BudgetsPage() {
       </Card>
 
       <BudgetManager />
-    </main>
+    </div>
   );
 }

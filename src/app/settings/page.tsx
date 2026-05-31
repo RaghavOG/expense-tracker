@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
+import { PageHeader } from '@/components/layout/page-header';
 import { CategorySpendSettingsPanel } from '@/components/settings/category-spend-settings';
 import { ContactsManager } from '@/components/settings/contacts-manager';
 import { MonthlyIncomeSettings } from '@/components/settings/monthly-income-settings';
@@ -115,11 +116,8 @@ export default function SettingsPage() {
   }
 
   return (
-    <main className="space-y-4">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-        <p className="text-sm text-muted-foreground">Profile, security, and people</p>
-      </header>
+    <div className="space-y-5">
+      <PageHeader title="Settings" description="Profile, budgets, security, and people." />
 
       <Card>
         <CardHeader>
@@ -244,6 +242,6 @@ export default function SettingsPage() {
           </p>
         </CardContent>
       </Card>
-    </main>
+    </div>
   );
 }

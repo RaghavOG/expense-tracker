@@ -26,22 +26,24 @@ export function AppHeader({ email, displayName }: AppHeaderProps) {
   }
 
   return (
-    <header className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-border">
-      <div className="min-w-0">
-        <p className="text-sm font-semibold text-foreground truncate">{displayName}</p>
-        <p className="text-xs text-muted-foreground truncate">{email}</p>
+    <header className="mb-4 flex items-center justify-between gap-3 border-b border-hairline pb-3">
+      <div className="min-w-0 flex-1">
+        <p className="font-display text-xl leading-tight tracking-tight text-foreground truncate">
+          {displayName}
+        </p>
+        <p className="text-xs text-muted-foreground truncate mt-0.5">{email}</p>
       </div>
-      <div className="flex items-center gap-1 shrink-0">
+      <div className="flex shrink-0 items-center gap-1">
         <ThemeToggle />
         <Button
           type="button"
-          variant="outline"
-          size="sm"
+          variant="ghost"
+          size="icon"
           onClick={() => void handleLogout()}
-          className="gap-1"
+          aria-label="Log out"
+          className="text-muted-foreground"
         >
           <LogOut className="h-4 w-4" />
-          Logout
         </Button>
       </div>
     </header>

@@ -45,7 +45,7 @@ export function SpendingGraphsPreview({ data }: SpendingGraphsPreviewProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold">Charts</h2>
+        <h2 className="font-display text-xl tracking-tight">Charts</h2>
         <Button asChild variant="outline" size="sm">
           <Link href="/charts">View all</Link>
         </Button>

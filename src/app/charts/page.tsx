@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { SpendingGraphs } from '@/components/charts/spending-graphs';
+import { PageHeader } from '@/components/layout/page-header';
 import { getSessionUser } from '@/lib/auth/server-session';
 import { connectDB } from '@/server/db';
 import { getChartPayload } from '@/server/services/spending.service';
@@ -28,12 +29,9 @@ export default async function ChartsPage() {
   }
 
   return (
-    <main className="space-y-4">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight">Charts</h1>
-        <p className="text-sm text-muted-foreground">Your spending visualized</p>
-      </header>
+    <div className="space-y-5">
+      <PageHeader title="Charts" description="Category and daily spending breakdown." />
       <SpendingGraphs initialData={initialData} />
-    </main>
+    </div>
   );
 }

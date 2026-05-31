@@ -6,8 +6,8 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { useToast } from '@/components/ui/toast';
 import { toSessionUser, type ApiUser } from '@/lib/auth/client-auth';
 import { setUser } from '@/store/auth-slice';
@@ -56,15 +56,18 @@ export function LoginForm() {
   }
 
   return (
-    <div className="w-full max-w-sm space-y-6 mx-auto">
-      <div className="text-center space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight">Expense Tracker</h1>
-        <p className="text-sm text-muted-foreground">Sign in to your account</p>
+    <div className="mx-auto w-full max-w-sm space-y-8">
+      <div className="space-y-2 text-center">
+        <p className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
+          Expense tracker
+        </p>
+        <h1 className="font-display text-3xl tracking-tight text-foreground">Sign in</h1>
+        <p className="text-sm text-muted-foreground">Track splits and spending in ₹</p>
       </div>
 
-      <Card className="shadow-md">
+      <Card>
         <CardHeader>
-          <CardTitle className="text-base">Login</CardTitle>
+          <CardTitle className="text-base font-sans font-medium">Your account</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -93,9 +96,9 @@ export function LoginForm() {
               {loading ? 'Signing in…' : 'Sign in'}
             </Button>
           </form>
-          <p className="text-sm text-center text-muted-foreground mt-4">
+          <p className="mt-4 text-center text-sm text-muted-foreground">
             No account?{' '}
-            <Link href="/register" className="font-medium text-foreground underline">
+            <Link href="/register" className="font-medium text-primary">
               Create one
             </Link>
           </p>

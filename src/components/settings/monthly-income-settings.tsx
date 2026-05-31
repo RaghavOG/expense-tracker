@@ -91,7 +91,7 @@ export function MonthlyIncomeSettings() {
           {percent !== null && (
             <div className="h-2 rounded-full bg-muted overflow-hidden">
               <div
-                className="h-full bg-green-600 transition-all"
+                  className="h-full bg-primary transition-all"
                 style={{ width: `${percent}%` }}
               />
             </div>

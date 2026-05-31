@@ -1,13 +1,14 @@
 import { BalanceView } from '@/components/balances/balance-view';
+import { PageHeader } from '@/components/layout/page-header';
 
 export default function BalancesPage() {
   return (
-    <main className="space-y-4">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight">Balances</h1>
-        <p className="text-sm text-muted-foreground">Who owes whom & record settlements (₹)</p>
-      </header>
+    <div className="space-y-5">
+      <PageHeader
+        title="Balances"
+        description="Who owes whom — record settlements in ₹."
+      />
       <BalanceView />
-    </main>
+    </div>
   );
 }

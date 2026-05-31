@@ -5,8 +5,8 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { useToast } from '@/components/ui/toast';
 import { toSessionUser, type ApiUser } from '@/lib/auth/client-auth';
 import { setUser } from '@/store/auth-slice';
@@ -48,7 +48,7 @@ export default function RegisterPage() {
       }
 
       dispatch(setUser(toSessionUser(json.data.user)));
-      show(`Account created. Welcome, ${json.data.user.displayName}!`, 'success');
+      show(`Welcome, ${json.data.user.displayName}!`, 'success');
       window.location.href = '/';
     } catch {
       show('Network error — is the server running?', 'error');
@@ -58,16 +58,19 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-2rem)] flex flex-col justify-center -mx-4 -mt-4 px-4 bg-gradient-to-b from-background to-muted">
-      <div className="w-full max-w-sm space-y-6 mx-auto">
-        <div className="text-center space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight">Create account</h1>
-          <p className="text-sm text-muted-foreground">Each user has private expenses</p>
+    <div className="flex min-h-[70dvh] flex-col justify-center -mx-4 px-4">
+      <div className="mx-auto w-full max-w-sm space-y-8">
+        <div className="space-y-2 text-center">
+          <p className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
+            Get started
+          </p>
+          <h1 className="font-display text-3xl tracking-tight text-foreground">Create account</h1>
+          <p className="text-sm text-muted-foreground">Private expenses for each user</p>
         </div>
 
-        <Card className="shadow-md">
+        <Card>
           <CardHeader>
-            <CardTitle className="text-base">Sign up</CardTitle>
+            <CardTitle className="text-base font-sans font-medium">Sign up</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -80,7 +83,6 @@ export default function RegisterPage() {
                   onChange={(e) => setDisplayName(e.target.value)}
                   required
                 />
-                <p className="text-xs text-muted-foreground">Used as default payer in splits</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
@@ -109,9 +111,9 @@ export default function RegisterPage() {
                 {loading ? 'Creating…' : 'Create account'}
               </Button>
             </form>
-            <p className="text-sm text-center text-muted-foreground mt-4">
+            <p className="mt-4 text-center text-sm text-muted-foreground">
               Already have an account?{' '}
-              <Link href="/login" className="font-medium text-foreground underline">
+              <Link href="/login" className="font-medium text-primary">
                 Sign in
               </Link>
             </p>

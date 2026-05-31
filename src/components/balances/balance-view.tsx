@@ -65,7 +65,7 @@ export function BalanceView() {
           <CardTitle className="text-base">Your net position</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-2xl font-bold">
+          <p className="font-display text-2xl tracking-tight">
             {yourNet >= 0 ? '+' : ''}
             {formatCurrency(yourNet)}
           </p>
@@ -87,7 +87,7 @@ export function BalanceView() {
               {data.owesYou.map((row) => (
                 <li key={row.person} className="flex justify-between text-sm">
                   <span>{row.person}</span>
-                  <span className="font-medium text-green-600 dark:text-green-400">
+                  <span className="font-medium text-success">
                     {formatCurrency(row.amount)}
                   </span>
                 </li>
@@ -109,7 +109,7 @@ export function BalanceView() {
               {data.youOwe.map((row) => (
                 <li key={row.person} className="flex justify-between text-sm">
                   <span>{row.person}</span>
-                  <span className="font-medium text-red-600 dark:text-red-400">
+                  <span className="font-medium text-destructive">
                     {formatCurrency(row.amount)}
                   </span>
                 </li>
