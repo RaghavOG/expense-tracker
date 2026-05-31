@@ -8,13 +8,27 @@ import { formatCurrency, formatDate } from '@/lib/format';
 import { connectDB } from '@/server/db';
 import { listExpenses } from '@/server/services/expense.service';
 
+function formatAddedAt(date: Date): string {
+  const d = new Date(date);
+  const now = new Date();
+  const sameDay =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+
+  if (sameDay) {
+    return `Added today ${d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+  return `Added ${formatDate(d)}`;
+}
+
 export async function RecentExpenses() {
   try {
     await connectDB();
     const session = await getSessionUser();
     if (!session) return null;
 
-    const expenses = await listExpenses(session.userId, { limit: 5 });
+    const expenses = await listExpenses(session.userId, { limit: 5, sortBy: 'added' });
 
     if (expenses.length === 0) {
       return null;
@@ -23,7 +37,7 @@ export async function RecentExpenses() {
     return (
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-2">
-          <CardTitle className="text-base">Recent</CardTitle>
+          <CardTitle className="font-sans text-base font-medium">Recently added</CardTitle>
           <Button asChild variant="ghost" size="sm">
             <Link href="/expenses">See all</Link>
           </Button>
@@ -33,7 +47,7 @@ export async function RecentExpenses() {
             <Link
               key={exp.id}
               href={`/expenses/${exp.id}/edit`}
-              className="block rounded-md border p-3 hover:bg-muted/50 transition-colors"
+              className="block rounded-md border border-hairline p-3 transition-colors active:bg-card"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium">{formatCurrency(exp.totalAmount)}</span>
@@ -41,9 +55,10 @@ export async function RecentExpenses() {
                   {getCategoryLabel(exp.category)}
                 </Badge>
               </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                {exp.paidBy} · {formatDate(exp.createdAt)}
+              <p className="mt-1 text-xs text-muted-foreground">
+                {exp.paidBy} · Expense {formatDate(exp.expenseDate)}
               </p>
+              <p className="text-[11px] text-muted-foreground">{formatAddedAt(exp.addedAt)}</p>
             </Link>
           ))}
         </CardContent>

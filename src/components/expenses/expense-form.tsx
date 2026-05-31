@@ -107,7 +107,7 @@ export function ExpenseForm({
     setCategory(normalizeCategory(initialRecord.category));
     setPaidBy(initialRecord.paidBy);
     setNote(initialRecord.note ?? '');
-    setExpenseDate(new Date(initialRecord.createdAt).toISOString().slice(0, 10));
+    setExpenseDate(new Date(initialRecord.expenseDate).toISOString().slice(0, 10));
     setParticipants(
       initialRecord.splits.map((s) => ({
         person: s.person,
@@ -157,7 +157,7 @@ export function ExpenseForm({
       paidBy: paidBy.trim() || DEFAULT_USER,
       splits,
       note: note.trim() || undefined,
-      createdAt: new Date(`${expenseDate}T12:00:00`),
+      expenseDate: new Date(`${expenseDate}T12:00:00`),
     };
   }
 

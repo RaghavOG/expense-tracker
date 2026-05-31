@@ -7,6 +7,7 @@ import { ExpenseRawSchema } from '@/server/schemas/expense.schema';
 import type { ExpenseRaw, ExpenseRecord, ExpenseResolved } from '@/types/expense';
 
 function toRecord(doc: IExpense): ExpenseRecord {
+  const legacyDate = doc.expenseDate ?? doc.createdAt;
   return {
     id: doc._id.toString(),
     totalAmount: doc.totalAmount,
@@ -14,12 +15,13 @@ function toRecord(doc: IExpense): ExpenseRecord {
     paidBy: doc.paidBy,
     splits: doc.splits.map((s) => ({ person: s.person, amount: s.amount })),
     note: doc.note,
-    createdAt: doc.createdAt,
+    expenseDate: legacyDate,
+    addedAt: doc.createdAt,
   };
 }
 
 function toResolved(doc: IExpense): ExpenseResolved {
-  const { id: _id, ...rest } = toRecord(doc);
+  const { id: _id, addedAt: _addedAt, ...rest } = toRecord(doc);
   return rest;
 }
 
@@ -41,7 +43,15 @@ export async function createExpense(userId: string, raw: ExpenseRaw): Promise<Ex
     throw new Error('Duplicate expense detected. Same amount, payer, and category within 5 minutes.');
   }
 
-  const doc = await Expense.create({ ...resolved, userId });
+  const doc = await Expense.create({
+    userId,
+    totalAmount: resolved.totalAmount,
+    category: resolved.category,
+    paidBy: resolved.paidBy,
+    splits: resolved.splits,
+    note: resolved.note,
+    expenseDate: resolved.expenseDate,
+  });
   return toRecord(doc);
 }
 
@@ -51,6 +61,8 @@ export type ListExpensesOptions = {
   to?: Date;
   search?: string;
   limit?: number;
+  /** Sort by when saved (default) or expense transaction date */
+  sortBy?: 'added' | 'expenseDate';
 };
 
 export async function listExpenses(
@@ -65,12 +77,12 @@ export async function listExpenses(
     filter.category = normalizeCategory(options.category);
   }
   if (options.from || options.to) {
-    filter.createdAt = {};
+    filter.expenseDate = {};
     if (options.from) {
-      (filter.createdAt as Record<string, Date>).$gte = options.from;
+      (filter.expenseDate as Record<string, Date>).$gte = options.from;
     }
     if (options.to) {
-      (filter.createdAt as Record<string, Date>).$lte = options.to;
+      (filter.expenseDate as Record<string, Date>).$lte = options.to;
     }
   }
 
@@ -85,8 +97,9 @@ export async function listExpenses(
     ];
   }
 
+  const sortField = options.sortBy === 'expenseDate' ? 'expenseDate' : 'createdAt';
   const limit = options.limit ?? 200;
-  const docs = await Expense.find(filter).sort({ createdAt: -1 }).limit(limit).exec();
+  const docs = await Expense.find(filter).sort({ [sortField]: -1 }).limit(limit).exec();
   return docs.map(toRecord);
 }
 
@@ -111,7 +124,18 @@ export async function updateExpense(
   }
   const parsed = ExpenseRawSchema.parse(raw);
   const resolved = resolveSplits(parsed);
-  const doc = await Expense.findOneAndUpdate({ _id: id, userId }, resolved, { new: true }).exec();
+  const doc = await Expense.findOneAndUpdate(
+    { _id: id, userId },
+    {
+      totalAmount: resolved.totalAmount,
+      category: resolved.category,
+      paidBy: resolved.paidBy,
+      splits: resolved.splits,
+      note: resolved.note,
+      expenseDate: resolved.expenseDate,
+    },
+    { new: true },
+  ).exec();
   if (!doc) {
     throw new Error('Expense not found');
   }

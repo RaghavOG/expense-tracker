@@ -14,7 +14,7 @@ function expense(
     category: 'offline_food',
     paidBy,
     splits,
-    createdAt: baseDate,
+    expenseDate: baseDate,
   };
 }
 

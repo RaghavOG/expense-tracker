@@ -35,6 +35,7 @@ export function ExpenseList() {
       const params = new URLSearchParams();
       if (category) params.set('category', category);
       if (debouncedSearch) params.set('q', debouncedSearch);
+      params.set('sort', 'added');
       const qs = params.toString();
       const res = await fetch(`/api/expenses${qs ? `?${qs}` : ''}`);
       const json = (await res.json()) as ApiResponse<ExpenseRecord[]>;
@@ -99,6 +100,10 @@ export function ExpenseList() {
         <p className="text-sm text-muted-foreground">No expenses found.</p>
       )}
 
+      {!loading && expenses.length > 0 && (
+        <p className="text-xs text-muted-foreground">Newest added first</p>
+      )}
+
       <ul className="space-y-3">
         {expenses.map((exp) => (
           <li key={exp.id}>
@@ -111,7 +116,10 @@ export function ExpenseList() {
                       <Badge variant="secondary">{getCategoryLabel(exp.category)}</Badge>
                     </div>
                     <p className="text-sm text-muted-foreground mt-1">
-                      Paid by {exp.paidBy} · {formatDate(exp.createdAt)}
+                      Paid by {exp.paidBy} · Expense {formatDate(exp.expenseDate)}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Added {formatDate(exp.addedAt)}
                     </p>
                     {exp.note && <p className="text-sm mt-1">{exp.note}</p>}
                     <p className="text-xs text-muted-foreground mt-2">

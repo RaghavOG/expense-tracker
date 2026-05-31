@@ -80,7 +80,7 @@ function sumUserShareFromRecords(
 ): number {
   let sum = 0;
   for (const exp of expenses) {
-    const key = new Date(exp.createdAt).toISOString().slice(0, 10);
+    const key = new Date(exp.expenseDate).toISOString().slice(0, 10);
     if (key !== dayKey) continue;
     sum += exp.splits.find((s) => s.person === person)?.amount ?? 0;
   }

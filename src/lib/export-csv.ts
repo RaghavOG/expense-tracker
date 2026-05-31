@@ -11,7 +11,8 @@ function escapeCsv(value: string): string {
 export function expensesToCsv(expenses: ExpenseRecord[]): string {
   const header = [
     'id',
-    'date',
+    'expenseDate',
+    'addedAt',
     'totalAmount',
     'category',
     'paidBy',
@@ -23,7 +24,8 @@ export function expensesToCsv(expenses: ExpenseRecord[]): string {
     const splits = e.splits.map((s) => `${s.person}:${s.amount}`).join('; ');
     return [
       e.id,
-      new Date(e.createdAt).toISOString(),
+      new Date(e.expenseDate).toISOString(),
+      new Date(e.addedAt).toISOString(),
       e.totalAmount,
       getCategoryLabel(e.category),
       e.paidBy,

@@ -15,11 +15,15 @@ export async function GET(request: Request) {
     const fromParam = searchParams.get('from');
     const toParam = searchParams.get('to');
 
+    const sortParam = searchParams.get('sort');
+    const sortBy = sortParam === 'expenseDate' ? 'expenseDate' : 'added';
+
     const expenses = await listExpenses(session.userId, {
       category,
       search,
       from: fromParam ? new Date(fromParam) : undefined,
       to: toParam ? new Date(toParam) : undefined,
+      sortBy,
     });
 
     return jsonOk(expenses);
