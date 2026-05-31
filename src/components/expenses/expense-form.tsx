@@ -12,6 +12,7 @@ import { CategorySelect } from '@/components/expenses/category-select';
 import { SegmentTabs } from '@/components/ui/segment-tabs';
 import { buildPersonOptions, PersonSelect } from '@/components/expenses/person-select';
 import { DEFAULT_USER, type ExpenseCategory } from '@/lib/constants';
+import { resolvePersonLabel } from '@/lib/person-match';
 import type { ContactRecord, PersonOption } from '@/types/contact';
 import { normalizeCategory } from '@/lib/categories';
 import type { ExpenseRaw, ExpenseRecord, ExpenseResolved } from '@/types/expense';
@@ -137,7 +138,10 @@ export function ExpenseForm({
       throw new Error('Enter a valid amount');
     }
 
-    const people = participants.map((p) => p.person.trim()).filter(Boolean);
+    const self = (selfName || defaultDisplayName || '').trim();
+    const label = (name: string) => resolvePersonLabel(name, self || DEFAULT_USER);
+
+    const people = participants.map((p) => label(p.person)).filter(Boolean);
     if (people.length === 0) {
       throw new Error('Add at least one participant');
     }
@@ -145,8 +149,10 @@ export function ExpenseForm({
     const splits =
       splitType === 'equal'
         ? people.map((person) => ({ person, amount: null }))
-        : people.map((person, i) => {
-            const row = participants.find((p) => p.person.trim() === person);
+        : people.map((person) => {
+            const row = participants.find(
+              (p) => label(p.person) === person || p.person.trim() === person,
+            );
             const amt = row?.amount ? parseFloat(row.amount) : NaN;
             return { person, amount: Number.isFinite(amt) ? amt : null };
           });
@@ -154,7 +160,7 @@ export function ExpenseForm({
     return {
       totalAmount: total,
       category,
-      paidBy: paidBy.trim() || DEFAULT_USER,
+      paidBy: label(paidBy.trim() || DEFAULT_USER),
       splits,
       note: note.trim() || undefined,
       expenseDate: new Date(`${expenseDate}T12:00:00`),

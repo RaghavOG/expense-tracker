@@ -1,8 +1,15 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { filterForOverallSpend } from '@/lib/category-spend-settings';
+import { filterForOverallSpend, isIncludedInOverallSpend } from '@/lib/category-spend-settings';
 import { getSessionUser } from '@/lib/auth/server-session';
+import {
+  endOfDay,
+  endOfMonth,
+  isDateInRange,
+  startOfDay,
+  startOfMonth,
+} from '@/lib/expense-dates';
 import { formatCurrency } from '@/lib/format';
 import { connectDB } from '@/server/db';
 import { listExpenses, sumUserShare } from '@/server/services/expense.service';
@@ -12,20 +19,6 @@ import {
   getMonthlyIncomeTarget,
 } from '@/server/services/user.service';
 
-function startOfDay(d: Date): Date {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
-}
-
-function startOfMonth(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), 1);
-}
-
-function endOfMonth(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
-}
-
 export async function DashboardStats() {
   let daily = 0;
   let monthlySpend = 0;
@@ -33,6 +26,7 @@ export async function DashboardStats() {
   let incomeTarget = 0;
   let count = 0;
   let dbError: string | null = null;
+  let categoryFilterWarning = false;
 
   try {
     await connectDB();
@@ -41,15 +35,22 @@ export async function DashboardStats() {
 
     const now = new Date();
     const excluded = await getExcludedFromOverallSpend(session.userId);
-    const todayExpenses = filterForOverallSpend(
-      await listExpenses(session.userId, { from: startOfDay(now) }),
-      excluded,
+    const allExpenses = await listExpenses(session.userId, { limit: 500 });
+
+    const inMonth = allExpenses.filter((e) =>
+      isDateInRange(new Date(e.expenseDate), startOfMonth(now), endOfMonth(now)),
     );
-    const monthExpenses = filterForOverallSpend(
-      await listExpenses(session.userId, { from: startOfMonth(now) }),
-      excluded,
+    const inToday = allExpenses.filter((e) =>
+      isDateInRange(new Date(e.expenseDate), startOfDay(now), endOfDay(now)),
     );
-    const all = await listExpenses(session.userId);
+
+    const todayExpenses = filterForOverallSpend(inToday, excluded);
+    const monthExpenses = filterForOverallSpend(inMonth, excluded);
+
+    if (inMonth.length > 0 && monthExpenses.length === 0) {
+      categoryFilterWarning = inMonth.some((e) => !isIncludedInOverallSpend(e.category, excluded));
+    }
+
     const monthIncomeList = await listIncome(session.userId, {
       from: startOfMonth(now),
       to: endOfMonth(now),
@@ -59,7 +60,7 @@ export async function DashboardStats() {
     monthlySpend = sumUserShare(monthExpenses, session.displayName);
     monthlyIncome = sumIncome(monthIncomeList);
     incomeTarget = await getMonthlyIncomeTarget(session.userId);
-    count = all.length;
+    count = allExpenses.length;
   } catch (e) {
     dbError = e instanceof Error ? e.message : 'Database unavailable';
   }
@@ -74,6 +75,18 @@ export async function DashboardStats() {
         <Card className="border-destructive/50">
           <CardContent className="p-4 text-sm text-destructive">
             {dbError}. Add MONGODB_URI to .env, start MongoDB, then restart npm run dev.
+          </CardContent>
+        </Card>
+      )}
+
+      {categoryFilterWarning && (
+        <Card className="border-primary/40">
+          <CardContent className="p-4 text-sm text-muted-foreground">
+            Expenses exist this month but are hidden by{' '}
+            <Link href="/settings" className="font-medium text-primary underline">
+              category spend settings
+            </Link>
+            . Turn categories on to include them in totals and charts.
           </CardContent>
         </Card>
       )}

@@ -1,4 +1,5 @@
 import { normalizeCategory } from '@/lib/categories';
+import { getPersonalSpendAmount } from '@/lib/person-match';
 import type { ExpenseRecord } from '@/types/expense';
 
 export function aggregateUserSpendByCategory(
@@ -8,7 +9,7 @@ export function aggregateUserSpendByCategory(
   const totals: Record<string, number> = {};
 
   for (const exp of expenses) {
-    const share = exp.splits.find((s) => s.person === person)?.amount ?? 0;
+    const share = getPersonalSpendAmount(exp, person);
     if (share <= 0) continue;
     const cat = normalizeCategory(exp.category);
     totals[cat] = Math.round(((totals[cat] ?? 0) + share) * 100) / 100;

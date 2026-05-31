@@ -1,8 +1,11 @@
 import mongoose from 'mongoose';
 import { normalizeCategory } from '@/lib/categories';
+import { isDateInRange } from '@/lib/expense-dates';
+import { getPersonalSpendAmount, normalizeExpensePeople } from '@/lib/person-match';
 import { resolveSplits } from '@/lib/splitResolver';
 import { connectDB } from '@/server/db';
 import { Expense, type IExpense } from '@/server/models/expense.model';
+import { findUserById } from '@/server/services/user.service';
 import { ExpenseRawSchema } from '@/server/schemas/expense.schema';
 import type { ExpenseRaw, ExpenseRecord, ExpenseResolved } from '@/types/expense';
 
@@ -28,7 +31,11 @@ function toResolved(doc: IExpense): ExpenseResolved {
 export async function createExpense(userId: string, raw: ExpenseRaw): Promise<ExpenseRecord> {
   await connectDB();
   const parsed = ExpenseRawSchema.parse(raw);
-  const resolved = resolveSplits(parsed);
+  let resolved = resolveSplits(parsed);
+  const owner = await findUserById(userId);
+  if (owner) {
+    resolved = normalizeExpensePeople(resolved, owner.displayName);
+  }
 
   const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
   const duplicate = await Expense.findOne({
@@ -76,16 +83,6 @@ export async function listExpenses(
   if (options.category) {
     filter.category = normalizeCategory(options.category);
   }
-  if (options.from || options.to) {
-    filter.expenseDate = {};
-    if (options.from) {
-      (filter.expenseDate as Record<string, Date>).$gte = options.from;
-    }
-    if (options.to) {
-      (filter.expenseDate as Record<string, Date>).$lte = options.to;
-    }
-  }
-
   if (options.search?.trim()) {
     const q = options.search.trim();
     const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -99,8 +96,16 @@ export async function listExpenses(
 
   const sortField = options.sortBy === 'expenseDate' ? 'expenseDate' : 'createdAt';
   const limit = options.limit ?? 200;
-  const docs = await Expense.find(filter).sort({ [sortField]: -1 }).limit(limit).exec();
-  return docs.map(toRecord);
+  let docs = await Expense.find(filter).sort({ [sortField]: -1 }).limit(limit).exec();
+  let records = docs.map(toRecord);
+
+  if (options.from || options.to) {
+    records = records.filter((e) =>
+      isDateInRange(new Date(e.expenseDate), options.from, options.to),
+    );
+  }
+
+  return records;
 }
 
 export async function getExpenseById(
@@ -123,7 +128,11 @@ export async function updateExpense(
     throw new Error('Invalid expense id');
   }
   const parsed = ExpenseRawSchema.parse(raw);
-  const resolved = resolveSplits(parsed);
+  let resolved = resolveSplits(parsed);
+  const owner = await findUserById(userId);
+  if (owner) {
+    resolved = normalizeExpensePeople(resolved, owner.displayName);
+  }
   const doc = await Expense.findOneAndUpdate(
     { _id: id, userId },
     {
@@ -156,8 +165,7 @@ export async function getAllResolvedForUser(userId: string): Promise<ExpenseReso
 }
 
 export function sumUserShare(expenses: ExpenseRecord[], person: string): number {
-  return expenses.reduce((sum, exp) => {
-    const share = exp.splits.find((s) => s.person === person)?.amount ?? 0;
-    return sum + share;
-  }, 0);
+  return Math.round(
+    expenses.reduce((sum, exp) => sum + getPersonalSpendAmount(exp, person), 0) * 100,
+  ) / 100;
 }

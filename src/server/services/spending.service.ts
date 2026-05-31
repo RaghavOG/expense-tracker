@@ -1,4 +1,6 @@
 import { filterForOverallSpend } from '@/lib/category-spend-settings';
+import { isDateInRange, startOfMonth, endOfMonth, startOfDay, endOfDay } from '@/lib/expense-dates';
+import { getPersonalSpendAmount } from '@/lib/person-match';
 import { aggregateByGroup, CATEGORY_COLORS, getCategoryColor, getCategoryLabel, normalizeCategory, type ExpenseCategory } from '@/lib/categories';
 import {
   aggregateUserSpendByCategory,
@@ -11,14 +13,6 @@ import { getExcludedFromOverallSpend } from '@/server/services/user.service';
 import type { ChartPayload } from '@/types/chart';
 import type { SpendingStats } from '@/types/insights';
 import type { ExpenseRecord } from '@/types/expense';
-
-function startOfMonth(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), 1);
-}
-
-function endOfMonth(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
-}
 
 function startOfPreviousMonth(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth() - 1, 1);
@@ -39,19 +33,22 @@ export async function getMonthlySpendingStats(
 ): Promise<SpendingStats> {
   const excluded = await getExcludedFromOverallSpend(userId);
 
+  const allExpenses = await listExpenses(userId, { limit: 500 });
   const monthExpenses = filterForOverallSpend(
-    await listExpenses(userId, {
-      from: startOfMonth(reference),
-      to: endOfMonth(reference),
-    }),
+    allExpenses.filter((e) =>
+      isDateInRange(new Date(e.expenseDate), startOfMonth(reference), endOfMonth(reference)),
+    ),
     excluded,
   );
 
   const prevExpenses = filterForOverallSpend(
-    await listExpenses(userId, {
-      from: startOfPreviousMonth(reference),
-      to: endOfPreviousMonth(reference),
-    }),
+    allExpenses.filter((e) =>
+      isDateInRange(
+        new Date(e.expenseDate),
+        startOfPreviousMonth(reference),
+        endOfPreviousMonth(reference),
+      ),
+    ),
     excluded,
   );
 
@@ -65,8 +62,8 @@ export async function getMonthlySpendingStats(
     periodLabel: monthLabel(reference),
     totalSpent,
     byCategory,
-    expenseCount: monthExpenses.filter((e) =>
-      e.splits.some((s) => s.person === displayName && s.amount > 0),
+    expenseCount: monthExpenses.filter(
+      (e) => getPersonalSpendAmount(e, displayName) > 0,
     ).length,
     topCategory: topCategory(byCategory),
     vsLastMonthPercent: percentChange(totalSpent, prevTotal),
@@ -80,9 +77,10 @@ function sumUserShareFromRecords(
 ): number {
   let sum = 0;
   for (const exp of expenses) {
-    const key = new Date(exp.expenseDate).toISOString().slice(0, 10);
+    const d = new Date(exp.expenseDate);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     if (key !== dayKey) continue;
-    sum += exp.splits.find((s) => s.person === person)?.amount ?? 0;
+    sum += getPersonalSpendAmount(exp, person);
   }
   return Math.round(sum * 100) / 100;
 }
@@ -101,7 +99,9 @@ export async function getDailySpendingSeries(
 
   const excluded = await getExcludedFromOverallSpend(userId);
   const expenses = filterForOverallSpend(
-    await listExpenses(userId, { from: start, to: end }),
+    (await listExpenses(userId, { limit: 500 })).filter((e) =>
+      isDateInRange(new Date(e.expenseDate), start, end),
+    ),
     excluded,
   );
   const points: ChartPayload['daily'] = [];
@@ -109,7 +109,7 @@ export async function getDailySpendingSeries(
   for (let i = 0; i < days; i++) {
     const d = new Date(start);
     d.setDate(start.getDate() + i);
-    const date = d.toISOString().slice(0, 10);
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const label = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
     points.push({
       date,
