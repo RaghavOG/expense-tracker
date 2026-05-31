@@ -1,10 +1,16 @@
 import bcrypt from 'bcryptjs';
 import {
+  createPasswordResetToken,
+  hashPasswordResetToken,
+} from '@/lib/auth/password-reset-token';
+import {
   CATEGORY_LABELS,
   EXPENSE_CATEGORIES,
   type ExpenseCategory,
 } from '@/lib/categories';
 import { sanitizeExcludedCategories } from '@/lib/category-spend-settings';
+import { sendPasswordResetEmail } from '@/lib/email/send-password-reset';
+import { isPasswordResetEmailConfigured } from '@/lib/env';
 import { connectDB } from '@/server/db';
 import { User, type IUser } from '@/server/models/user.model';
 import type { CategorySpendSetting } from '@/types/category-spend';
@@ -170,5 +176,51 @@ export async function changePassword(
   }
 
   doc.passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+  await doc.save();
+}
+
+/**
+ * Creates a reset token and emails it. Returns false if email is not configured.
+ * Does not throw when the user is unknown (avoids email enumeration).
+ */
+export async function requestPasswordReset(email: string): Promise<{ sent: boolean }> {
+  if (!isPasswordResetEmailConfigured()) {
+    return { sent: false };
+  }
+
+  await connectDB();
+  const normalized = email.trim().toLowerCase();
+  const doc = await User.findOne({ email: normalized }).exec();
+  if (!doc) {
+    return { sent: true };
+  }
+
+  const { token, tokenHash, expiresAt } = createPasswordResetToken();
+  doc.passwordResetTokenHash = tokenHash;
+  doc.passwordResetExpires = expiresAt;
+  await doc.save();
+
+  await sendPasswordResetEmail(doc.email, token);
+  return { sent: true };
+}
+
+export async function resetPasswordWithToken(
+  token: string,
+  newPassword: string,
+): Promise<void> {
+  await connectDB();
+  const tokenHash = hashPasswordResetToken(token.trim());
+  const doc = await User.findOne({
+    passwordResetTokenHash: tokenHash,
+    passwordResetExpires: { $gt: new Date() },
+  }).exec();
+
+  if (!doc) {
+    throw new Error('Invalid or expired reset link. Request a new one.');
+  }
+
+  doc.passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+  doc.passwordResetTokenHash = undefined;
+  doc.passwordResetExpires = undefined;
   await doc.save();
 }

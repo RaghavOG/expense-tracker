@@ -8,6 +8,8 @@ export interface IUser extends Document {
   excludeFromOverallSpend: string[];
   /** Target income per calendar month (₹). */
   monthlyIncomeTarget: number;
+  passwordResetTokenHash?: string;
+  passwordResetExpires?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -19,6 +21,8 @@ const UserSchema = new Schema<IUser>(
     displayName: { type: String, required: true, trim: true },
     excludeFromOverallSpend: { type: [String], default: [] },
     monthlyIncomeTarget: { type: Number, default: 0, min: 0 },
+    passwordResetTokenHash: { type: String },
+    passwordResetExpires: { type: Date },
   },
   { timestamps: true },
 );

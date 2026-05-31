@@ -41,3 +41,27 @@ export function getAuthEmail(): string {
 export function getAuthPassword(): string {
   return readEnv('AUTH_PASSWORD') ?? readEnv('APP_PASSWORD') ?? 'changeme';
 }
+
+export function getGmailMailId(): string | undefined {
+  return readEnv('GMAIL_MAIL_ID')?.trim().toLowerCase();
+}
+
+/** Gmail app passwords are often written with spaces; strip them for SMTP. */
+export function getGmailAppPassword(): string | undefined {
+  const raw = readEnv('GMAIL_APP_PASSWORD');
+  if (!raw) return undefined;
+  return raw.replace(/\s/g, '');
+}
+
+export function getGmailFrom(): string | undefined {
+  return readEnv('GMAIL_FROM');
+}
+
+export function getAppBaseUrl(): string {
+  const url = readEnv('NEXT_PUBLIC_APP_URL') ?? readEnv('APP_URL') ?? 'http://localhost:3000';
+  return url.replace(/\/$/, '');
+}
+
+export function isPasswordResetEmailConfigured(): boolean {
+  return Boolean(getGmailMailId() && getGmailAppPassword());
+}
