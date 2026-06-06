@@ -1,15 +1,31 @@
-import mongoose from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import { normalizeCategory } from '@/lib/categories';
-import { isDateInRange } from '@/lib/expense-dates';
+import { mongoEffectiveDateRange } from '@/lib/expense-dates';
 import { getPersonalSpendAmount, normalizeExpensePeople } from '@/lib/person-match';
 import { resolveSplits } from '@/lib/splitResolver';
 import { connectDB } from '@/server/db';
 import { Expense, type IExpense } from '@/server/models/expense.model';
-import { findUserById } from '@/server/services/user.service';
 import { ExpenseRawSchema } from '@/server/schemas/expense.schema';
 import type { ExpenseRaw, ExpenseRecord, ExpenseResolved } from '@/types/expense';
 
-function toRecord(doc: IExpense): ExpenseRecord {
+const LIST_PROJECTION = {
+  totalAmount: 1,
+  category: 1,
+  paidBy: 1,
+  splits: 1,
+  note: 1,
+  expenseDate: 1,
+  createdAt: 1,
+} as const;
+
+type LeanExpense = Pick<
+  IExpense,
+  'totalAmount' | 'category' | 'paidBy' | 'splits' | 'note' | 'expenseDate' | 'createdAt'
+> & {
+  _id: Types.ObjectId;
+};
+
+function toRecord(doc: LeanExpense | IExpense): ExpenseRecord {
   const legacyDate = doc.expenseDate ?? doc.createdAt;
   return {
     id: doc._id.toString(),
@@ -23,31 +39,52 @@ function toRecord(doc: IExpense): ExpenseRecord {
   };
 }
 
-function toResolved(doc: IExpense): ExpenseResolved {
+function toResolved(doc: LeanExpense | IExpense): ExpenseResolved {
   const { id: _id, addedAt: _addedAt, ...rest } = toRecord(doc);
   return rest;
 }
 
-export async function createExpense(userId: string, raw: ExpenseRaw): Promise<ExpenseRecord> {
+function buildFilter(userId: string, options: {
+  category?: string;
+  search?: string;
+  from?: Date;
+  to?: Date;
+}): Record<string, unknown> {
+  const clauses: Record<string, unknown>[] = [{ userId }];
+
+  if (options.category) {
+    clauses.push({ category: normalizeCategory(options.category) });
+  }
+
+  const dateClause = mongoEffectiveDateRange(options.from, options.to);
+  if (dateClause) clauses.push(dateClause);
+
+  if (options.search?.trim()) {
+    const q = options.search.trim();
+    const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    clauses.push({
+      $or: [
+        { note: regex },
+        { paidBy: regex },
+        { category: regex },
+        { 'splits.person': regex },
+      ],
+    });
+  }
+
+  return clauses.length === 1 ? clauses[0] : { $and: clauses };
+}
+
+export async function createExpense(
+  userId: string,
+  raw: ExpenseRaw,
+  options?: { displayName?: string },
+): Promise<ExpenseRecord> {
   await connectDB();
   const parsed = ExpenseRawSchema.parse(raw);
   let resolved = resolveSplits(parsed);
-  const owner = await findUserById(userId);
-  if (owner) {
-    resolved = normalizeExpensePeople(resolved, owner.displayName);
-  }
-
-  const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
-  const duplicate = await Expense.findOne({
-    userId,
-    totalAmount: resolved.totalAmount,
-    paidBy: resolved.paidBy,
-    category: resolved.category,
-    createdAt: { $gte: fiveMinAgo },
-  }).lean();
-
-  if (duplicate) {
-    throw new Error('Duplicate expense detected. Same amount, payer, and category within 5 minutes.');
+  if (options?.displayName?.trim()) {
+    resolved = normalizeExpensePeople(resolved, options.displayName.trim());
   }
 
   const doc = await Expense.create({
@@ -68,9 +105,34 @@ export type ListExpensesOptions = {
   to?: Date;
   search?: string;
   limit?: number;
-  /** Sort by when saved (default) or expense transaction date */
   sortBy?: 'added' | 'expenseDate';
 };
+
+export async function listRecentExpenses(userId: string, limit = 25): Promise<ExpenseRecord[]> {
+  await connectDB();
+  const docs = await Expense.find({ userId })
+    .select(LIST_PROJECTION)
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .lean<LeanExpense[]>()
+    .exec();
+  return docs.map(toRecord);
+}
+
+export async function listExpensesForMonth(
+  userId: string,
+  from: Date,
+  to: Date,
+): Promise<ExpenseRecord[]> {
+  await connectDB();
+  const docs = await Expense.find(buildFilter(userId, { from, to }))
+    .select(LIST_PROJECTION)
+    .sort({ expenseDate: -1 })
+    .limit(300)
+    .lean<LeanExpense[]>()
+    .exec();
+  return docs.map(toRecord);
+}
 
 export async function listExpenses(
   userId: string,
@@ -78,34 +140,15 @@ export async function listExpenses(
 ): Promise<ExpenseRecord[]> {
   await connectDB();
 
-  const filter: Record<string, unknown> = { userId };
-
-  if (options.category) {
-    filter.category = normalizeCategory(options.category);
-  }
-  if (options.search?.trim()) {
-    const q = options.search.trim();
-    const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    filter.$or = [
-      { note: regex },
-      { paidBy: regex },
-      { category: regex },
-      { 'splits.person': regex },
-    ];
-  }
-
   const sortField = options.sortBy === 'expenseDate' ? 'expenseDate' : 'createdAt';
   const limit = options.limit ?? 200;
-  let docs = await Expense.find(filter).sort({ [sortField]: -1 }).limit(limit).exec();
-  let records = docs.map(toRecord);
-
-  if (options.from || options.to) {
-    records = records.filter((e) =>
-      isDateInRange(new Date(e.expenseDate), options.from, options.to),
-    );
-  }
-
-  return records;
+  const docs = await Expense.find(buildFilter(userId, options))
+    .select(LIST_PROJECTION)
+    .sort({ [sortField]: -1 })
+    .limit(limit)
+    .lean<LeanExpense[]>()
+    .exec();
+  return docs.map(toRecord);
 }
 
 export async function getExpenseById(
@@ -114,7 +157,7 @@ export async function getExpenseById(
 ): Promise<ExpenseRecord | null> {
   await connectDB();
   if (!mongoose.isValidObjectId(id)) return null;
-  const doc = await Expense.findOne({ _id: id, userId }).exec();
+  const doc = await Expense.findOne({ _id: id, userId }).lean<LeanExpense>().exec();
   return doc ? toRecord(doc) : null;
 }
 
@@ -122,6 +165,7 @@ export async function updateExpense(
   userId: string,
   id: string,
   raw: ExpenseRaw,
+  options?: { displayName?: string },
 ): Promise<ExpenseRecord> {
   await connectDB();
   if (!mongoose.isValidObjectId(id)) {
@@ -129,9 +173,8 @@ export async function updateExpense(
   }
   const parsed = ExpenseRawSchema.parse(raw);
   let resolved = resolveSplits(parsed);
-  const owner = await findUserById(userId);
-  if (owner) {
-    resolved = normalizeExpensePeople(resolved, owner.displayName);
+  if (options?.displayName?.trim()) {
+    resolved = normalizeExpensePeople(resolved, options.displayName.trim());
   }
   const doc = await Expense.findOneAndUpdate(
     { _id: id, userId },
@@ -144,7 +187,9 @@ export async function updateExpense(
       expenseDate: resolved.expenseDate,
     },
     { new: true },
-  ).exec();
+  )
+    .lean<LeanExpense>()
+    .exec();
   if (!doc) {
     throw new Error('Expense not found');
   }
@@ -160,7 +205,11 @@ export async function deleteExpense(userId: string, id: string): Promise<boolean
 
 export async function getAllResolvedForUser(userId: string): Promise<ExpenseResolved[]> {
   await connectDB();
-  const docs = await Expense.find({ userId }).sort({ createdAt: -1 }).exec();
+  const docs = await Expense.find({ userId })
+    .select(LIST_PROJECTION)
+    .sort({ createdAt: -1 })
+    .lean<LeanExpense[]>()
+    .exec();
   return docs.map(toResolved);
 }
 

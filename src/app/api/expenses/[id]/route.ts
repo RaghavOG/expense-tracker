@@ -35,7 +35,9 @@ export async function PATCH(request: Request, context: RouteContext) {
     const { id } = await context.params;
     const body: unknown = await request.json();
     const parsed = ExpenseRawSchema.parse(body);
-    const expense = await updateExpense(session.userId, id, parsed);
+    const expense = await updateExpense(session.userId, id, parsed, {
+      displayName: session.displayName,
+    });
     return jsonOk(expense);
   } catch (err) {
     if (err instanceof z.ZodError) {

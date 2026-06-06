@@ -20,6 +20,8 @@ import {
   type QuickMerchant,
 } from '@/lib/quick-merchants';
 import { getCategoryLabel, normalizeCategory } from '@/lib/categories';
+import { selectAuthUser } from '@/store/auth-slice';
+import { useAppSelector } from '@/store/hooks';
 import type { ContactRecord, PersonOption } from '@/types/contact';
 import type { ExpenseRaw, ExpenseRecord } from '@/types/expense';
 
@@ -42,6 +44,7 @@ export function ExpenseStepperForm({
 }: ExpenseStepperFormProps) {
   const router = useRouter();
   const { show } = useToast();
+  const authUser = useAppSelector(selectAuthUser);
   const amountRef = useRef<HTMLInputElement>(null);
   const isEdit = Boolean(expenseId);
 
@@ -84,6 +87,17 @@ export function ExpenseStepperForm({
   const onSaveStep = step === saveStep && saveStep > amountStep;
 
   useEffect(() => {
+    const name = defaultDisplayName || authUser?.displayName;
+    if (!name) return;
+    setSelfName(name);
+    if (!isEdit && !initialRecord) {
+      setPaidBy(name);
+      setParticipants([{ person: name, amount: '' }]);
+    }
+  }, [authUser?.displayName, defaultDisplayName, isEdit, initialRecord]);
+
+  useEffect(() => {
+    if (!showSplit) return;
     void fetch('/api/contacts')
       .then((r) => r.json())
       .then((json: ApiResponse<{ contacts: ContactRecord[]; selfName: string }>) => {
@@ -92,21 +106,7 @@ export function ExpenseStepperForm({
         setSelfName((prev) => prev || json.data.selfName);
       })
       .catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
-    if (isEdit || defaultDisplayName) return;
-    void fetch('/api/auth/me')
-      .then((r) => r.json())
-      .then((json: ApiResponse<{ user: { displayName: string } }>) => {
-        if (json.success) {
-          setSelfName(json.data.user.displayName);
-          setPaidBy(json.data.user.displayName);
-          setParticipants([{ person: json.data.user.displayName, amount: '' }]);
-        }
-      })
-      .catch(() => undefined);
-  }, [isEdit, defaultDisplayName]);
+  }, [showSplit]);
 
   useEffect(() => {
     const extra = [paidBy, ...participants.map((p) => p.person)].filter(Boolean) as string[];
@@ -163,7 +163,7 @@ export function ExpenseStepperForm({
       const json = (await res.json()) as ApiResponse<unknown>;
       if (!json.success) throw new Error(json.error);
       show(isEdit ? 'Updated' : `${formatCurrencyShort(raw.totalAmount)} saved`, 'success');
-      router.push('/');
+      router.replace('/');
       router.refresh();
     } catch (e) {
       show(e instanceof Error ? e.message : 'Save failed', 'error');

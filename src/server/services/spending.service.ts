@@ -8,7 +8,7 @@ import {
   sumCategories,
   topCategory,
 } from '@/lib/spending';
-import { listExpenses } from '@/server/services/expense.service';
+import { listExpenses, listExpensesForMonth } from '@/server/services/expense.service';
 import { getExcludedFromOverallSpend } from '@/server/services/user.service';
 import type { ChartPayload } from '@/types/chart';
 import type { SpendingStats } from '@/types/insights';
@@ -33,24 +33,13 @@ export async function getMonthlySpendingStats(
 ): Promise<SpendingStats> {
   const excluded = await getExcludedFromOverallSpend(userId);
 
-  const allExpenses = await listExpenses(userId, { limit: 500 });
-  const monthExpenses = filterForOverallSpend(
-    allExpenses.filter((e) =>
-      isDateInRange(new Date(e.expenseDate), startOfMonth(reference), endOfMonth(reference)),
-    ),
-    excluded,
-  );
+  const [monthRaw, prevRaw] = await Promise.all([
+    listExpensesForMonth(userId, startOfMonth(reference), endOfMonth(reference)),
+    listExpensesForMonth(userId, startOfPreviousMonth(reference), endOfPreviousMonth(reference)),
+  ]);
 
-  const prevExpenses = filterForOverallSpend(
-    allExpenses.filter((e) =>
-      isDateInRange(
-        new Date(e.expenseDate),
-        startOfPreviousMonth(reference),
-        endOfPreviousMonth(reference),
-      ),
-    ),
-    excluded,
-  );
+  const monthExpenses = filterForOverallSpend(monthRaw, excluded);
+  const prevExpenses = filterForOverallSpend(prevRaw, excluded);
 
   const byCategory = aggregateUserSpendByCategory(monthExpenses, displayName);
   const totalSpent = sumCategories(byCategory);
@@ -99,9 +88,7 @@ export async function getDailySpendingSeries(
 
   const excluded = await getExcludedFromOverallSpend(userId);
   const expenses = filterForOverallSpend(
-    (await listExpenses(userId, { limit: 500 })).filter((e) =>
-      isDateInRange(new Date(e.expenseDate), start, end),
-    ),
+    await listExpenses(userId, { from: start, to: end, limit: 120 }),
     excluded,
   );
   const points: ChartPayload['daily'] = [];

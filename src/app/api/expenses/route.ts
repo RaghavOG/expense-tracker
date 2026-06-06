@@ -40,7 +40,9 @@ export async function POST(request: Request) {
 
     const body: unknown = await request.json();
     const parsed = ExpenseRawSchema.parse(body);
-    const expense = await createExpense(session.userId, parsed);
+    const expense = await createExpense(session.userId, parsed, {
+      displayName: session.displayName,
+    });
     return jsonOk(expense, 201);
   } catch (err) {
     if (err instanceof z.ZodError) {

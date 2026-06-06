@@ -54,8 +54,21 @@ export async function listIncome(
   }
 
   const limit = options.limit ?? 100;
-  const docs = await Income.find(filter).sort({ receivedAt: -1 }).limit(limit).exec();
-  return docs.map(toRecord);
+  const docs = await Income.find(filter)
+    .select({ amount: 1, source: 1, note: 1, receivedAt: 1 })
+    .sort({ receivedAt: -1 })
+    .limit(limit)
+    .lean()
+    .exec();
+  return docs.map((doc) =>
+    toRecord({
+      _id: doc._id,
+      amount: doc.amount,
+      source: doc.source,
+      note: doc.note,
+      receivedAt: doc.receivedAt,
+    } as IIncome),
+  );
 }
 
 export async function deleteIncome(userId: string, id: string): Promise<boolean> {

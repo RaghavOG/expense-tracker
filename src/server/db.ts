@@ -14,6 +14,16 @@ declare global {
 const cached: MongooseCache = global.mongooseCache ?? { conn: null, promise: null };
 global.mongooseCache = cached;
 
+const CONNECT_OPTIONS = {
+  bufferCommands: false,
+  maxPoolSize: 10,
+  minPoolSize: 2,
+  serverSelectionTimeoutMS: 4000,
+  socketTimeoutMS: 45000,
+  /** Faster local dev when IPv6 resolution is slow */
+  family: 4,
+} as const;
+
 export async function connectDB(): Promise<typeof mongoose> {
   const uri = getMongoUri();
   if (!uri) {
@@ -27,9 +37,14 @@ export async function connectDB(): Promise<typeof mongoose> {
   }
 
   if (!cached.promise) {
-    cached.promise = mongoose.connect(uri, { bufferCommands: false });
+    cached.promise = mongoose.connect(uri, CONNECT_OPTIONS);
   }
 
   cached.conn = await cached.promise;
   return cached.conn;
+}
+
+/** Warm connection at server boot — avoids cold-start delay on first request. */
+export function warmDbConnection(): void {
+  connectDB().catch(() => undefined);
 }

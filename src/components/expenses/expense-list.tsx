@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { CategoryFilterSelect } from '@/components/expenses/category-filter-select';
 import { useToast } from '@/components/ui/toast';
 import { getCategoryLabel } from '@/lib/categories';
-import { formatCurrency, formatDate } from '@/lib/format';
+import { formatCurrency, formatAddedWhen, formatExpenseWhen } from '@/lib/format';
 import type { ExpenseRecord } from '@/types/expense';
 
 type ApiResponse<T> = { success: true; data: T } | { success: false; error: string };
@@ -116,11 +116,9 @@ export function ExpenseList() {
                       <Badge variant="secondary">{getCategoryLabel(exp.category)}</Badge>
                     </div>
                     <p className="text-sm text-muted-foreground mt-1">
-                      Paid by {exp.paidBy} · Expense {formatDate(exp.expenseDate)}
+                      Paid by {exp.paidBy} · {formatExpenseWhen(exp.expenseDate)}
                     </p>
-                    <p className="text-xs text-muted-foreground">
-                      Added {formatDate(exp.addedAt)}
-                    </p>
+                    <p className="text-xs text-muted-foreground">{formatAddedWhen(exp.addedAt)}</p>
                     {exp.note && <p className="text-sm mt-1">{exp.note}</p>}
                     <p className="text-xs text-muted-foreground mt-2">
                       {exp.splits.map((s) => `${s.person}: ${formatCurrency(s.amount)}`).join(' · ')}

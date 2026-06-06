@@ -93,7 +93,7 @@ export async function updateDisplayName(
 
 export async function getExcludedFromOverallSpend(userId: string): Promise<ExpenseCategory[]> {
   await connectDB();
-  const doc = await User.findById(userId).select('excludeFromOverallSpend').exec();
+  const doc = await User.findById(userId).select('excludeFromOverallSpend').lean().exec();
   if (!doc) return [];
   return sanitizeExcludedCategories(doc.excludeFromOverallSpend ?? []);
 }
