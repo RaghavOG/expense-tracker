@@ -24,7 +24,7 @@ export function SegmentTabs<T extends string>({
   return (
     <div
       className={cn(
-        'flex gap-1 rounded-md border border-hairline bg-background p-1',
+        'flex gap-1 rounded-xl border border-border bg-muted/50 p-1',
         className,
       )}
       role="tablist"
@@ -39,9 +39,9 @@ export function SegmentTabs<T extends string>({
             aria-selected={active}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors touch-target',
+              'flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold transition-all touch-target active:scale-[0.98]',
               active
-                ? 'bg-card text-foreground shadow-hairline'
+                ? 'bg-card text-foreground shadow-sm'
                 : 'text-muted-foreground',
             )}
           >

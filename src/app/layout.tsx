@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Cormorant_Garamond, Inter } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import { AppShell } from '@/components/layout/app-shell';
 import { StoreProvider } from '@/components/providers/store-provider';
 import { ThemeProvider } from '@/components/theme/theme-provider';
@@ -7,22 +7,16 @@ import { ToastProvider } from '@/components/ui/toast';
 import { getSessionUser } from '@/lib/auth/server-session';
 import './globals.css';
 
-const display = Cormorant_Garamond({
-  subsets: ['latin'],
-  weight: ['400', '500'],
-  variable: '--font-display',
-  display: 'swap',
-});
-
 const sans = Inter({
   subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
   variable: '--font-sans',
   display: 'swap',
 });
 
 export const metadata: Metadata = {
   title: 'Expense Tracker',
-  description: 'Track spending, income, and splits — mobile-first.',
+  description: 'Track spending fast — Blinkit-style mobile UI.',
 };
 
 export const viewport: Viewport = {
@@ -30,8 +24,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#faf9f5' },
-    { media: '(prefers-color-scheme: dark)', color: '#181715' },
+    { media: '(prefers-color-scheme: light)', color: '#F8FAFC' },
+    { media: '(prefers-color-scheme: dark)', color: '#0F172A' },
   ],
 };
 
@@ -43,7 +37,7 @@ export default async function RootLayout({
   const session = await getSessionUser();
 
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable}`} suppressHydrationWarning>
+    <html lang="en" className={sans.variable} suppressHydrationWarning>
       <body className="font-sans min-h-screen min-h-[100dvh] bg-background text-foreground antialiased">
         <StoreProvider>
           <ThemeProvider>

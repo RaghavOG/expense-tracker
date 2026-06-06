@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { ExpenseForm } from '@/components/expenses/expense-form';
+import { ExpenseStepperForm } from '@/components/expenses/expense-stepper-form';
 import { getSessionUser } from '@/lib/auth/server-session';
 import { connectDB } from '@/server/db';
 import { getExpenseById } from '@/server/services/expense.service';
@@ -29,8 +29,7 @@ export default async function EditExpensePage({ params }: PageProps) {
           <h1 className="text-2xl font-bold tracking-tight">Edit expense</h1>
           <p className="text-sm text-muted-foreground">Update amount, category, or splits</p>
         </header>
-        <ExpenseForm
-          mode="manual"
+        <ExpenseStepperForm
           expenseId={id}
           initialRecord={expense}
           defaultDisplayName={session.displayName}

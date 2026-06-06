@@ -28,9 +28,7 @@ export function AppHeader({ email, displayName }: AppHeaderProps) {
   return (
     <header className="mb-4 flex items-center justify-between gap-3 border-b border-hairline pb-3">
       <div className="min-w-0 flex-1">
-        <p className="font-display text-xl leading-tight tracking-tight text-foreground truncate">
-          {displayName}
-        </p>
+        <p className="text-base font-bold leading-tight truncate">{displayName}</p>
         <p className="text-xs text-muted-foreground truncate mt-0.5">{email}</p>
       </div>
       <div className="flex shrink-0 items-center gap-1">

@@ -9,7 +9,7 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        display: ['var(--font-display)', 'Cormorant Garamond', 'Georgia', 'serif'],
+        display: ['var(--font-sans)', 'Inter', 'system-ui', 'sans-serif'],
         sans: ['var(--font-sans)', 'Inter', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
@@ -32,6 +32,8 @@ module.exports = {
         accent: { DEFAULT: 'hsl(var(--accent))', foreground: 'hsl(var(--accent-foreground))' },
         destructive: { DEFAULT: 'hsl(var(--destructive))', foreground: 'hsl(var(--destructive-foreground))' },
         success: { DEFAULT: 'hsl(var(--success))', foreground: 'hsl(var(--success-foreground))' },
+        expense: 'hsl(var(--expense))',
+        income: 'hsl(var(--income))',
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
@@ -43,7 +45,8 @@ module.exports = {
       },
       boxShadow: {
         hairline: '0 1px 0 hsl(var(--border))',
-        soft: '0 1px 3px rgba(20, 20, 19, 0.06)',
+        soft: '0 2px 8px rgba(99, 102, 241, 0.12)',
+        card: '0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04)',
       },
     },
   },

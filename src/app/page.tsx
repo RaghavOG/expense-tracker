@@ -1,24 +1,20 @@
 export const dynamic = 'force-dynamic';
 
+import { BalanceHero } from '@/components/dashboard/balance-hero';
 import { BudgetAlerts } from '@/components/dashboard/budget-alerts';
 import { ChartsSection } from '@/components/dashboard/charts-section';
-import { DashboardStats } from '@/components/dashboard/dashboard-stats';
 import { InsightsPanel } from '@/components/dashboard/insights-panel';
-import { RecentExpenses } from '@/components/dashboard/recent-expenses';
-import { PageHeader } from '@/components/layout/page-header';
+import { QuickAddStrip } from '@/components/dashboard/quick-add-strip';
+import { TransactionFeed } from '@/components/dashboard/transaction-feed';
 
 export default function HomePage() {
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Dashboard"
-        description="Spending, income, and net balance this month."
-        badge="Overview"
-      />
-      <DashboardStats />
-      <RecentExpenses />
-      <BudgetAlerts />
+    <div className="space-y-6 pb-2">
+      <BalanceHero />
+      <QuickAddStrip />
+      <TransactionFeed />
       <ChartsSection />
+      <BudgetAlerts />
       <InsightsPanel />
     </div>
   );
