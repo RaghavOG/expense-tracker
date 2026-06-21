@@ -99,6 +99,43 @@ export async function createExpense(
   return toRecord(doc);
 }
 
+export async function createExpensesBulk(
+  userId: string,
+  raws: ExpenseRaw[],
+  options?: { displayName?: string },
+): Promise<{ created: ExpenseRecord[]; errors: Array<{ index: number; message: string }> }> {
+  await connectDB();
+  const created: ExpenseRecord[] = [];
+  const errors: Array<{ index: number; message: string }> = [];
+
+  for (let index = 0; index < raws.length; index += 1) {
+    try {
+      const parsed = ExpenseRawSchema.parse(raws[index]);
+      let resolved = resolveSplits(parsed);
+      if (options?.displayName?.trim()) {
+        resolved = normalizeExpensePeople(resolved, options.displayName.trim());
+      }
+
+      const doc = await Expense.create({
+        userId,
+        totalAmount: resolved.totalAmount,
+        category: resolved.category,
+        paidBy: resolved.paidBy,
+        splits: resolved.splits,
+        note: resolved.note,
+        expenseDate: resolved.expenseDate,
+      });
+      created.push(toRecord(doc));
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to create expense';
+      errors.push({ index, message });
+    }
+  }
+
+  return { created, errors };
+}
+
 export type ListExpensesOptions = {
   category?: string;
   from?: Date;

@@ -8,6 +8,12 @@ export interface IUser extends Document {
   excludeFromOverallSpend: string[];
   /** Target income per calendar month (₹). */
   monthlyIncomeTarget: number;
+  /** Per-merchant quick-add customizations (category override, hide). */
+  quickAddOverrides: Array<{
+    merchantId: string;
+    category?: string;
+    hidden?: boolean;
+  }>;
   passwordResetTokenHash?: string;
   passwordResetExpires?: Date;
   createdAt: Date;
@@ -21,6 +27,16 @@ const UserSchema = new Schema<IUser>(
     displayName: { type: String, required: true, trim: true },
     excludeFromOverallSpend: { type: [String], default: [] },
     monthlyIncomeTarget: { type: Number, default: 0, min: 0 },
+    quickAddOverrides: {
+      type: [
+        {
+          merchantId: { type: String, required: true },
+          category: { type: String },
+          hidden: { type: Boolean },
+        },
+      ],
+      default: [],
+    },
     passwordResetTokenHash: { type: String },
     passwordResetExpires: { type: Date },
   },

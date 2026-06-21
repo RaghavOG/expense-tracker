@@ -12,11 +12,12 @@ import { Stepper } from '@/components/ui/stepper';
 import { CategorySelect } from '@/components/expenses/category-select';
 import { QuickMerchantGrid } from '@/components/expenses/quick-merchant-grid';
 import { buildPersonOptions, PersonSelect } from '@/components/expenses/person-select';
+import { useQuickMerchants } from '@/hooks/use-quick-merchants';
 import { DEFAULT_USER, type ExpenseCategory } from '@/lib/constants';
 import { resolvePersonLabel } from '@/lib/person-match';
 import {
   getQuickMerchant,
-  QUICK_MERCHANTS,
+  matchMerchantFromNote,
   type QuickMerchant,
 } from '@/lib/quick-merchants';
 import { getCategoryLabel, normalizeCategory } from '@/lib/categories';
@@ -45,17 +46,18 @@ export function ExpenseStepperForm({
   const router = useRouter();
   const { show } = useToast();
   const authUser = useAppSelector(selectAuthUser);
+  const { merchants, overrides } = useQuickMerchants();
   const amountRef = useRef<HTMLInputElement>(null);
   const isEdit = Boolean(expenseId);
 
-  const preset = initialMerchantId ? getQuickMerchant(initialMerchantId) : undefined;
+  const preset = initialMerchantId ? getQuickMerchant(initialMerchantId, overrides) : undefined;
   const isQuick = quickStart && Boolean(preset) && !isEdit;
 
   const steps = isQuick ? ['Amount'] : isEdit ? ['Amount', 'Save'] : ['Where', 'Amount', 'Save'];
   const [step, setStep] = useState(isEdit ? 0 : 0);
 
   const [merchant, setMerchant] = useState<QuickMerchant | undefined>(
-    preset ?? (initialRecord ? matchRecordMerchant(initialRecord) : undefined),
+    preset ?? (initialRecord ? matchRecordMerchant(initialRecord, overrides) : undefined),
   );
   const [category, setCategory] = useState<ExpenseCategory>(
     preset?.category ?? normalizeCategory(initialRecord?.category ?? 'misc'),
@@ -85,6 +87,15 @@ export function ExpenseStepperForm({
   const saveStep = steps.length - 1;
   const onAmountStep = step === amountStep;
   const onSaveStep = step === saveStep && saveStep > amountStep;
+
+  useEffect(() => {
+    if (!initialMerchantId || isEdit) return;
+    const m = getQuickMerchant(initialMerchantId, overrides);
+    if (!m) return;
+    setMerchant(m);
+    setCategory(m.category);
+    setNote(m.name);
+  }, [initialMerchantId, overrides, isEdit]);
 
   useEffect(() => {
     const name = defaultDisplayName || authUser?.displayName;
@@ -229,7 +240,12 @@ export function ExpenseStepperForm({
             <h2 className="text-lg font-bold tracking-tight">Where did you spend?</h2>
             <p className="text-sm text-muted-foreground mt-0.5">Tap one — amount comes next</p>
           </div>
-          <QuickMerchantGrid selectedId={merchant?.id} onSelect={selectMerchant} />
+          <QuickMerchantGrid
+            merchants={merchants}
+            selectedId={merchant?.id}
+            onSelect={selectMerchant}
+            showCustomizeLink
+          />
           <button
             type="button"
             onClick={() => setStep(1)}
@@ -435,9 +451,11 @@ export function ExpenseStepperForm({
   );
 }
 
-function matchRecordMerchant(record: ExpenseRecord): QuickMerchant | undefined {
-  const note = record.note?.toLowerCase() ?? '';
-  return QUICK_MERCHANTS.find((m) => note.includes(m.name.toLowerCase()));
+function matchRecordMerchant(
+  record: ExpenseRecord,
+  overrides: Parameters<typeof matchMerchantFromNote>[1],
+): QuickMerchant | undefined {
+  return matchMerchantFromNote(record.note, overrides);
 }
 
 function formatCurrencyShort(n: number): string {

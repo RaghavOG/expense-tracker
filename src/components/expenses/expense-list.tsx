@@ -88,6 +88,9 @@ export function ExpenseList() {
         <Button type="button" variant="outline" size="sm" className="flex-1" onClick={handleExport}>
           Export CSV
         </Button>
+        <Button type="button" variant="outline" size="sm" className="flex-1" asChild>
+          <Link href="/add?bulk=1">Bulk add</Link>
+        </Button>
         <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => void load()}>
           Refresh
         </Button>

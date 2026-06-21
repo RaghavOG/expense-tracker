@@ -11,6 +11,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { CategorySpendSettingsPanel } from '@/components/settings/category-spend-settings';
 import { ContactsManager } from '@/components/settings/contacts-manager';
 import { MonthlyIncomeSettings } from '@/components/settings/monthly-income-settings';
+import { QuickAddSettingsPanel } from '@/components/settings/quick-add-settings';
 import { ThemeSelect } from '@/components/theme/theme-select';
 import { useToast } from '@/components/ui/toast';
 import { toSessionUser, type ApiUser } from '@/lib/auth/client-auth';
@@ -198,6 +199,15 @@ export default function SettingsPage() {
               {changingPassword ? 'Updating…' : 'Update password'}
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card id="quick-add">
+        <CardHeader>
+          <CardTitle className="text-base">Quick add shortcuts</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <QuickAddSettingsPanel />
         </CardContent>
       </Card>
 
