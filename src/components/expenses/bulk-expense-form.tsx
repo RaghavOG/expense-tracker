@@ -1,8 +1,9 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { FileUp, Sparkles, Trash2 } from 'lucide-react';
+import { AlertTriangle, Bot, CheckCircle2, Copy, FileUp, Sparkles, Trash2 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { SegmentTabs } from '@/components/ui/segment-tabs';
@@ -10,14 +11,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
 import { getCategoryLabel } from '@/lib/categories';
 import { formatCurrency } from '@/lib/format';
-import type { ExpenseRaw, ExpenseResolved } from '@/types/expense';
+import type {
+  BulkImportAgentItem,
+  BulkImportAgentResult,
+  BulkImportItemStatus,
+} from '@/types/bulk-import';
 
 type ApiResponse<T> = { success: true; data: T } | { success: false; error: string };
-
-type DraftExpense = {
-  raw: ExpenseRaw;
-  preview: ExpenseResolved;
-};
 
 type BulkMode = 'ai' | 'csv';
 
@@ -28,6 +28,21 @@ const AI_PLACEHOLDER = `Paste a list — one expense per line. Include dates whe
 10 Jun Blinkit 450 groceries
 Subway 320 online order 8 Jun`;
 
+const STATUS_LABEL: Record<BulkImportItemStatus, string> = {
+  new: 'New',
+  duplicate: 'Already logged',
+  batch_duplicate: 'Repeat in paste',
+};
+
+const STATUS_VARIANT: Record<
+  BulkImportItemStatus,
+  'default' | 'secondary' | 'destructive' | 'outline'
+> = {
+  new: 'default',
+  duplicate: 'secondary',
+  batch_duplicate: 'outline',
+};
+
 export function BulkExpenseForm() {
   const router = useRouter();
   const { show } = useToast();
@@ -36,9 +51,30 @@ export function BulkExpenseForm() {
   const [mode, setMode] = useState<BulkMode>('ai');
   const [aiText, setAiText] = useState('');
   const [csvText, setCsvText] = useState('');
-  const [drafts, setDrafts] = useState<DraftExpense[]>([]);
+  const [agentResult, setAgentResult] = useState<BulkImportAgentResult | null>(null);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const items = agentResult?.items ?? [];
+
+  const selectedItems = useMemo(
+    () => items.filter((item) => selected.has(item.index)),
+    [items, selected],
+  );
+
+  const selectedTotal = useMemo(
+    () => selectedItems.reduce((sum, item) => sum + item.preview.totalAmount, 0),
+    [selectedItems],
+  );
+
+  function applyAgentResult(result: BulkImportAgentResult) {
+    setAgentResult(result);
+    const defaults = new Set(
+      result.items.filter((item) => item.importRecommended).map((item) => item.index),
+    );
+    setSelected(defaults);
+  }
 
   async function handleAiParse() {
     setLoading(true);
@@ -48,18 +84,10 @@ export function BulkExpenseForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: aiText }),
       });
-      const json = (await res.json()) as ApiResponse<{
-        raws: ExpenseRaw[];
-        previews: ExpenseResolved[];
-      }>;
+      const json = (await res.json()) as ApiResponse<BulkImportAgentResult>;
       if (!json.success) throw new Error(json.error);
-      setDrafts(
-        json.data.raws.map((raw, i) => ({
-          raw,
-          preview: json.data.previews[i],
-        })),
-      );
-      show(`Parsed ${json.data.raws.length} expenses`, 'success');
+      applyAgentResult(json.data);
+      show(`Agent reviewed ${json.data.stats.parsed} expenses`, 'success');
     } catch (e) {
       show(e instanceof Error ? e.message : 'Parse failed', 'error');
     } finally {
@@ -80,18 +108,10 @@ export function BulkExpenseForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ csv }),
       });
-      const json = (await res.json()) as ApiResponse<{
-        raws: ExpenseRaw[];
-        previews: ExpenseResolved[];
-      }>;
+      const json = (await res.json()) as ApiResponse<BulkImportAgentResult>;
       if (!json.success) throw new Error(json.error);
-      setDrafts(
-        json.data.raws.map((raw, i) => ({
-          raw,
-          preview: json.data.previews[i],
-        })),
-      );
-      show(`Loaded ${json.data.raws.length} rows from CSV`, 'success');
+      applyAgentResult(json.data);
+      show(`Agent reviewed ${json.data.stats.parsed} rows`, 'success');
     } catch (e) {
       show(e instanceof Error ? e.message : 'CSV parse failed', 'error');
     } finally {
@@ -112,13 +132,29 @@ export function BulkExpenseForm() {
     e.target.value = '';
   }
 
-  function removeDraft(index: number) {
-    setDrafts((prev) => prev.filter((_, i) => i !== index));
+  function toggleSelected(index: number) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
   }
 
-  async function handleSaveAll() {
-    if (drafts.length === 0) {
-      show('Nothing to save — parse first', 'error');
+  function selectOnlyNew() {
+    if (!agentResult) return;
+    setSelected(
+      new Set(agentResult.items.filter((i) => i.importRecommended).map((i) => i.index)),
+    );
+  }
+
+  function selectAll() {
+    setSelected(new Set(items.map((i) => i.index)));
+  }
+
+  async function handleSaveSelected() {
+    if (selectedItems.length === 0) {
+      show('Select at least one expense to save', 'error');
       return;
     }
     setSaving(true);
@@ -126,7 +162,7 @@ export function BulkExpenseForm() {
       const res = await fetch('/api/expenses/bulk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expenses: drafts.map((d) => d.raw) }),
+        body: JSON.stringify({ expenses: selectedItems.map((i) => i.raw) }),
       });
       const json = (await res.json()) as ApiResponse<{
         created: unknown[];
@@ -154,13 +190,11 @@ export function BulkExpenseForm() {
     }
   }
 
-  const totalAmount = drafts.reduce((sum, d) => sum + d.preview.totalAmount, 0);
-
   return (
     <div className="space-y-5">
       <SegmentTabs
         options={[
-          { value: 'ai', label: 'AI paste' },
+          { value: 'ai', label: 'AI agent' },
           { value: 'csv', label: 'CSV' },
         ]}
         value={mode}
@@ -171,8 +205,12 @@ export function BulkExpenseForm() {
         <div className="space-y-3 rounded-xl bg-card p-4 shadow-card">
           <div className="flex items-center gap-2 text-sm font-semibold text-primary">
             <Sparkles className="h-4 w-4" />
-            Paste many expenses at once
+            Agentic bulk import
           </div>
+          <p className="text-xs text-muted-foreground">
+            Parses your list, checks against existing expenses, applies your quick-add
+            categories, and flags duplicates before saving.
+          </p>
           <Textarea
             placeholder={AI_PLACEHOLDER}
             value={aiText}
@@ -186,7 +224,7 @@ export function BulkExpenseForm() {
             disabled={loading || !aiText.trim()}
             onClick={() => void handleAiParse()}
           >
-            {loading ? 'Parsing…' : 'Parse with AI'}
+            {loading ? 'Agents working…' : 'Review with agents'}
           </Button>
         </div>
       )}
@@ -194,7 +232,7 @@ export function BulkExpenseForm() {
       {mode === 'csv' && (
         <div className="space-y-3 rounded-xl bg-card p-4 shadow-card">
           <p className="text-sm text-muted-foreground">
-            Use exported CSV or columns: expenseDate, totalAmount, category, paidBy, note, splits
+            CSV is parsed then run through the same duplicate-check agents.
           </p>
           <input
             ref={fileRef}
@@ -229,54 +267,79 @@ export function BulkExpenseForm() {
             disabled={loading || !csvText.trim()}
             onClick={() => void handleCsvParse()}
           >
-            {loading ? 'Loading…' : 'Preview CSV'}
+            {loading ? 'Agents working…' : 'Review CSV with agents'}
           </Button>
         </div>
       )}
 
-      {drafts.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">
-              Preview ({drafts.length})
-            </h3>
-            <span className="text-sm font-semibold">{formatCurrency(totalAmount)} total</span>
+      {agentResult && items.length > 0 && (
+        <div className="space-y-4">
+          <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 space-y-2">
+            <div className="flex items-start gap-2">
+              <Bot className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+              <div className="space-y-1 min-w-0">
+                <p className="text-sm font-semibold">Agent summary</p>
+                <p className="text-sm text-muted-foreground">{agentResult.review.summary}</p>
+              </div>
+            </div>
+            {agentResult.review.warnings.length > 0 && (
+              <ul className="space-y-1 text-xs text-amber-700 dark:text-amber-400">
+                {agentResult.review.warnings.map((w) => (
+                  <li key={w} className="flex gap-1.5">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                    {w}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {agentResult.review.tips.length > 0 && (
+              <ul className="text-xs text-muted-foreground space-y-0.5">
+                {agentResult.review.tips.map((t) => (
+                  <li key={t}>• {t}</li>
+                ))}
+              </ul>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Checked {agentResult.stats.existingChecked} existing expenses in date range
+            </p>
           </div>
 
-          <ul className="space-y-2 max-h-80 overflow-y-auto">
-            {drafts.map((draft, index) => (
-              <li
-                key={`${draft.preview.note}-${index}`}
-                className="flex items-start gap-2 rounded-xl border border-border bg-card p-3"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex justify-between gap-2">
-                    <span className="font-semibold truncate">
-                      {draft.preview.note || getCategoryLabel(draft.preview.category)}
-                    </span>
-                    <span className="font-bold text-expense shrink-0">
-                      {formatCurrency(draft.preview.totalAmount)}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {new Date(draft.preview.expenseDate).toLocaleDateString('en-IN', {
-                      day: 'numeric',
-                      month: 'short',
-                      year: 'numeric',
-                    })}
-                    {' · '}
-                    {getCategoryLabel(draft.preview.category)}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => removeDraft(index)}
-                  className="shrink-0 p-1 text-muted-foreground hover:text-destructive"
-                  aria-label="Remove"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </li>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <h3 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">
+              Preview ({selectedItems.length}/{items.length} selected)
+            </h3>
+            <span className="text-sm font-semibold">{formatCurrency(selectedTotal)}</span>
+          </div>
+
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={selectOnlyNew}>
+              New only
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={selectAll}>
+              Select all
+            </Button>
+          </div>
+
+          <ul className="space-y-2 max-h-96 overflow-y-auto">
+            {items.map((item) => (
+              <AgentItemRow
+                key={item.index}
+                item={item}
+                checked={selected.has(item.index)}
+                onToggle={() => toggleSelected(item.index)}
+                onRemove={() => {
+                  setAgentResult((prev) => {
+                    if (!prev) return prev;
+                    const nextItems = prev.items.filter((i) => i.index !== item.index);
+                    return { ...prev, items: nextItems };
+                  });
+                  setSelected((prev) => {
+                    const next = new Set(prev);
+                    next.delete(item.index);
+                    return next;
+                  });
+                }}
+              />
             ))}
           </ul>
 
@@ -284,13 +347,88 @@ export function BulkExpenseForm() {
             type="button"
             size="lg"
             className="w-full rounded-xl font-bold"
-            disabled={saving}
-            onClick={() => void handleSaveAll()}
+            disabled={saving || selectedItems.length === 0}
+            onClick={() => void handleSaveSelected()}
           >
-            {saving ? 'Saving…' : `Save all ${drafts.length} expenses`}
+            {saving
+              ? 'Saving…'
+              : `Save ${selectedItems.length} selected expense${selectedItems.length === 1 ? '' : 's'}`}
           </Button>
         </div>
       )}
     </div>
+  );
+}
+
+function AgentItemRow({
+  item,
+  checked,
+  onToggle,
+  onRemove,
+}: {
+  item: BulkImportAgentItem;
+  checked: boolean;
+  onToggle: () => void;
+  onRemove: () => void;
+}) {
+  const StatusIcon =
+    item.status === 'new' ? CheckCircle2 : item.status === 'duplicate' ? Copy : AlertTriangle;
+
+  return (
+    <li
+      className={`flex items-start gap-2 rounded-xl border p-3 ${
+        item.status === 'new'
+          ? 'border-border bg-card'
+          : 'border-amber-200 bg-amber-50/50 dark:border-amber-900 dark:bg-amber-950/20'
+      }`}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={onToggle}
+        className="mt-1 rounded border-border"
+        aria-label={`Include expense ${item.index + 1}`}
+      />
+      <div className="min-w-0 flex-1">
+        <div className="flex justify-between gap-2 items-start">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-semibold truncate">
+                {item.preview.note || getCategoryLabel(item.preview.category)}
+              </span>
+              <Badge variant={STATUS_VARIANT[item.status]} className="text-[10px] shrink-0">
+                <StatusIcon className="h-3 w-3 mr-1" />
+                {STATUS_LABEL[item.status]}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {new Date(item.preview.expenseDate).toLocaleDateString('en-IN', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              })}
+              {' · '}
+              {getCategoryLabel(item.preview.category)}
+            </p>
+            {(item.agentNote || item.duplicateOf) && (
+              <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
+                {item.agentNote ?? item.duplicateOf?.reason}
+              </p>
+            )}
+          </div>
+          <span className="font-bold text-expense shrink-0">
+            {formatCurrency(item.preview.totalAmount)}
+          </span>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onRemove}
+        className="shrink-0 p-1 text-muted-foreground hover:text-destructive"
+        aria-label="Remove"
+      >
+        <Trash2 className="h-4 w-4" />
+      </button>
+    </li>
   );
 }

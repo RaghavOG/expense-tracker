@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { getApiSession, unauthorizedResponse } from '@/lib/auth/api-session';
+import { reviewBulkExpenses } from '@/agents/bulk-orchestrator';
 import { jsonError, jsonOk } from '@/lib/api-response';
 import { csvToExpenses } from '@/lib/import-csv';
-import { resolveSplits } from '@/lib/splitResolver';
 import { ExpenseRawSchema } from '@/server/schemas/expense.schema';
 import { createExpensesBulk } from '@/server/services/expense.service';
 
@@ -59,9 +59,9 @@ export async function PUT(request: Request) {
     const body: unknown = await request.json();
     const { csv } = CsvBodySchema.parse(body);
     const raws = csvToExpenses(csv);
-    const previews = raws.map((raw) => resolveSplits(raw));
+    const result = await reviewBulkExpenses(session.userId, raws, session.displayName);
 
-    return jsonOk({ raws, previews });
+    return jsonOk(result);
   } catch (err) {
     if (err instanceof z.ZodError) {
       return jsonError(err.errors.map((e) => e.message).join('; '), 400);
