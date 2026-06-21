@@ -6,7 +6,7 @@ export default function ExpensesPage() {
     <div className="space-y-5">
       <PageHeader
         title="Expenses"
-        description="Newest added first. Expense date is when it happened."
+        description="Browse all expenses or group by category. Filter and search anytime."
       />
       <ExpenseList />
     </div>
