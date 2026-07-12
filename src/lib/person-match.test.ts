@@ -8,9 +8,9 @@ import {
 
 describe('personMatchesSelf', () => {
   it('matches display name and You alias', () => {
-    expect(personMatchesSelf('You', 'Raghav')).toBe(true);
-    expect(personMatchesSelf('raghav', 'Raghav')).toBe(true);
-    expect(personMatchesSelf('Alex', 'Raghav')).toBe(false);
+    expect(personMatchesSelf('You', 'Alex')).toBe(true);
+    expect(personMatchesSelf('alex', 'Alex')).toBe(true);
+    expect(personMatchesSelf('Sam', 'Alex')).toBe(false);
   });
 });
 
@@ -23,7 +23,7 @@ describe('getUserSplitShare', () => {
           { person: 'Friend', amount: 500 },
         ],
       },
-      'Raghav',
+      'Alex',
     );
     expect(share).toBe(500);
   });
@@ -31,8 +31,8 @@ describe('getUserSplitShare', () => {
 
 describe('resolvePersonLabel', () => {
   it('maps You to display name', () => {
-    expect(resolvePersonLabel('You', 'Raghav')).toBe('Raghav');
-    expect(resolvePersonLabel('Friend', 'Raghav')).toBe('Friend');
+    expect(resolvePersonLabel('You', 'Alex')).toBe('Alex');
+    expect(resolvePersonLabel('Friend', 'Alex')).toBe('Friend');
   });
 });
 
@@ -41,10 +41,10 @@ describe('getPersonalSpendAmount', () => {
     const amount = getPersonalSpendAmount(
       {
         totalAmount: 580,
-        paidBy: 'Raghav',
+        paidBy: 'Alex',
         splits: [{ person: 'Friend', amount: 580 }],
       },
-      'Raghav',
+      'Alex',
     );
     expect(amount).toBe(580);
   });

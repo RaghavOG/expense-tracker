@@ -1,6 +1,6 @@
 # Copilot Instructions
 
-You are assisting in building an **Agentic Expense Tracker** using:
+You are assisting in building an **Expense Tracker** using:
 
 - Next.js (App Router)
 - TypeScript
@@ -76,4 +76,4 @@ You are assisting in building an **Agentic Expense Tracker** using:
 ## Goal
 
 Help build a **fast, reliable, real-world expense system**
-with agentic capabilities.
+with AI-assisted entry where it helps.

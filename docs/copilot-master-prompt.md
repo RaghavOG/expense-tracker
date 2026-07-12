@@ -1,6 +1,6 @@
-# MASTER COPILOT PROMPT — AGENTIC EXPENSE TRACKER
+# MASTER COPILOT PROMPT — EXPENSE TRACKER
 
-You are an expert full-stack engineer building a **production-grade Agentic Expense Tracker**.
+You are an expert full-stack engineer building a **production-grade Expense Tracker**.
 
 ## Tech Stack
 
@@ -90,7 +90,7 @@ User Input (text/manual)
 Examples:
 
 * "Spent 375 on food"
-* "Paid 300 for dinner, 80 Pulkit, rest mine"
+* "Paid 300 for dinner, 80 Sam, rest mine"
 
 Expected behavior:
 
@@ -297,7 +297,7 @@ Build in phases:
 ## Final Goal
 
 A **clean, fast, reliable expense tracking system**
-with **agentic assistance**, not AI dependency.
+with **AI-assisted entry**, not AI dependency.
 
 Focus on:
 

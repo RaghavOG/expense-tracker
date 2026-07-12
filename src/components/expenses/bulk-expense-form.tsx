@@ -205,7 +205,7 @@ export function BulkExpenseForm() {
         <div className="space-y-3 rounded-xl bg-card p-4 shadow-card">
           <div className="flex items-center gap-2 text-sm font-semibold text-primary">
             <Sparkles className="h-4 w-4" />
-            Agentic bulk import
+            Bulk import
           </div>
           <p className="text-xs text-muted-foreground">
             Parses your list, checks against existing expenses, applies your quick-add

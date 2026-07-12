@@ -120,7 +120,7 @@ export function SettlementForm({ onRecorded, initialData }: SettlementFormProps)
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            When someone pays back what they owe (e.g. Pulkit pays you ₹500), record it here.
+            When someone pays back what they owe (e.g. Sam pays you ₹500), record it here.
           </p>
 
           {initialData && initialData.youOwe.length > 0 && (

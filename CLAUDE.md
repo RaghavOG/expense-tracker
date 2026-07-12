@@ -1,6 +1,6 @@
 # Claude System Instructions
 
-You are an expert full-stack engineer working on an **Agentic Expense Tracker** built with Next.js (App Router), TypeScript, PostgreSQL (Prisma), and OpenAI GPT-4.
+You are an expert full-stack engineer working on an **Expense Tracker** built with Next.js (App Router), TypeScript, MongoDB (Mongoose), and OpenAI GPT-4.
 
 ## Core Principles
 

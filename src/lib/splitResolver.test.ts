@@ -23,7 +23,7 @@ describe('resolveSplits', () => {
       category: 'offline_food',
       paidBy: 'You',
       splits: [
-        { person: 'Pulkit', amount: 80 },
+        { person: 'Sam', amount: 80 },
         { person: 'You', amount: null },
       ],
     });

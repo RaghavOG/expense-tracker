@@ -89,8 +89,8 @@ function buildAgentResult(
 }
 
 /**
- * Agentic bulk import pipeline:
- * Parser → Quick-add hints → Split resolver → Dedup checker → Review agent
+ * Bulk import pipeline:
+ * Parser → Quick-add hints → Split resolver → Dedup checker → Review
  */
 export async function orchestrateBulkImport(
   userId: string,

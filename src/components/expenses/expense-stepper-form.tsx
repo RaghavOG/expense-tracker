@@ -264,7 +264,7 @@ export function ExpenseStepperForm({
           {showAi && (
             <div className="space-y-2 rounded-xl bg-card p-4 shadow-card">
               <Textarea
-                placeholder='e.g. "Swiggy 280, split with Rahul"'
+                placeholder='e.g. "Swiggy 280, split with Jordan"'
                 value={aiText}
                 onChange={(e) => setAiText(e.target.value)}
                 rows={2}

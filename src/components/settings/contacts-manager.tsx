@@ -85,7 +85,7 @@ export function ContactsManager() {
           </Label>
           <Input
             id="contactName"
-            placeholder="e.g. Pulkit"
+            placeholder="e.g. Sam"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />

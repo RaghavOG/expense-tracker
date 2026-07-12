@@ -78,7 +78,7 @@ export default function RegisterPage() {
                 <Label htmlFor="displayName">Your name</Label>
                 <Input
                   id="displayName"
-                  placeholder="e.g. Raghav"
+                  placeholder="e.g. Alex"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   required

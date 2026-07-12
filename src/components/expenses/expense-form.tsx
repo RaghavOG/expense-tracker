@@ -241,7 +241,7 @@ export function ExpenseForm({
           </CardHeader>
           <CardContent className="space-y-3">
             <Textarea
-              placeholder='e.g. "Paid 300 for dinner, 80 Pulkit, rest mine"'
+              placeholder='e.g. "Paid 300 for dinner, 80 Sam, rest mine"'
               value={aiText}
               onChange={(e) => setAiText(e.target.value)}
             />

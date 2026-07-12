@@ -16,7 +16,7 @@ june 10 - toing pizza - 250 rs`;
 
 describe('parseBulkLines', () => {
   it('parses multi-line expense list with dates and amounts', () => {
-    const result = parseBulkLines(SAMPLE, 'Raghav');
+    const result = parseBulkLines(SAMPLE, 'Alex');
     expect(result).toHaveLength(9);
 
     expect(result[0].totalAmount).toBe(119);
@@ -41,20 +41,20 @@ describe('normalizeBulkAiPayload', () => {
           {
             totalAmount: '300',
             category: 'online_food',
-            paidBy: 'Raghav',
-            splits: ['Raghav'],
+            paidBy: 'Alex',
+            splits: ['Alex'],
             note: 'Subway',
             expenseDate: '2026-06-17',
           },
         ],
       },
-      'Raghav',
+      'Alex',
     );
 
     expect(normalized).not.toBeNull();
     expect(normalized?.expenses[0]).toMatchObject({
       totalAmount: 300,
-      splits: [{ person: 'Raghav', amount: null }],
+      splits: [{ person: 'Alex', amount: null }],
     });
   });
 });

@@ -23,21 +23,21 @@ describe('ledgerEngine', () => {
     const balances = computeNetBalances([
       expense(300, 'You', [
         { person: 'You', amount: 220 },
-        { person: 'Pulkit', amount: 80 },
+        { person: 'Sam', amount: 80 },
       ]),
     ]);
     expect(balances.You).toBe(80);
-    expect(balances.Pulkit).toBe(-80);
+    expect(balances.Sam).toBe(-80);
   });
 
   it('settles debts between two people', () => {
     const balances = computeNetBalances([
       expense(300, 'You', [
         { person: 'You', amount: 220 },
-        { person: 'Pulkit', amount: 80 },
+        { person: 'Sam', amount: 80 },
       ]),
     ]);
     const debts = computePairwiseDebts(balances);
-    expect(debts).toEqual([{ from: 'Pulkit', to: 'You', amount: 80 }]);
+    expect(debts).toEqual([{ from: 'Sam', to: 'You', amount: 80 }]);
   });
 });

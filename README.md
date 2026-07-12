@@ -1,4 +1,4 @@
-# Agentic Expense Tracker
+# Expense Tracker
 
 Personal and shared expense tracking with AI-assisted entry, split resolution, balances, budgets, and charts.
 
