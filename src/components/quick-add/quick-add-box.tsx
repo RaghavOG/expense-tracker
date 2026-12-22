@@ -8,7 +8,12 @@ import { MicButton } from '@/components/quick-add/mic-button';
 import { useQuickAdd } from '@/components/quick-add/quick-add-provider';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
-import { useVoiceInput, type VoiceLang } from '@/hooks/use-voice-input';
+import {
+  KEYBOARD_VOICE_HINT,
+  openKeyboard,
+  useVoiceInput,
+  type VoiceLang,
+} from '@/hooks/use-voice-input';
 import { getCategoryColor, getCategoryLabel, normalizeCategory } from '@/lib/categories';
 import { addDays, calendarDayKey, dateFromDayKey } from '@/lib/expense-dates';
 import { formatCurrency, formatDate } from '@/lib/format';
@@ -39,6 +44,7 @@ export function QuickAddBox({ autoFocus, initialMerchantId }: QuickAddBoxProps) 
   const [saving, setSaving] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [lang, setLang] = useState<VoiceLang>('en-IN');
+  const [keyboardHint, setKeyboardHint] = useState(false);
   /** Seconds left before a spoken expense saves itself; null when not counting. */
   const [countdown, setCountdown] = useState<number | null>(null);
 
@@ -118,6 +124,12 @@ export function QuickAddBox({ autoFocus, initialMerchantId }: QuickAddBoxProps) 
   }, [countdown]);
 
   function toggleMic() {
+    if (voice.viaKeyboard) {
+      changeText('');
+      setKeyboardHint(true);
+      openKeyboard(inputRef.current);
+      return;
+    }
     if (voice.listening) {
       voice.stop();
       return;
@@ -197,19 +209,28 @@ export function QuickAddBox({ autoFocus, initialMerchantId }: QuickAddBoxProps) 
           />
           {voice.supported && (
             <>
-              <button
-                type="button"
-                onClick={toggleLang}
-                disabled={voice.listening}
-                aria-label={`Voice language: ${lang === 'en-IN' ? 'English' : 'Hindi'}. Tap to switch.`}
-                className="h-10 shrink-0 rounded-full px-2.5 text-xs font-bold text-muted-foreground hover:bg-muted"
-              >
-                {lang === 'en-IN' ? 'EN' : 'हि'}
-              </button>
+              {/* Dictation follows the keyboard's own language, so there is nothing to switch. */}
+              {!voice.viaKeyboard && (
+                <button
+                  type="button"
+                  onClick={toggleLang}
+                  disabled={voice.listening}
+                  aria-label={`Voice language: ${lang === 'en-IN' ? 'English' : 'Hindi'}. Tap to switch.`}
+                  className="h-10 shrink-0 rounded-full px-2.5 text-xs font-bold text-muted-foreground hover:bg-muted"
+                >
+                  {lang === 'en-IN' ? 'EN' : 'हि'}
+                </button>
+              )}
               <MicButton listening={voice.listening} onClick={toggleMic} />
             </>
           )}
         </div>
+
+        {keyboardHint && !text && (
+          <p role="status" className="text-sm font-medium">
+            {KEYBOARD_VOICE_HINT}
+          </p>
+        )}
 
         {entries.length > 0 && (
           <div className="space-y-2" aria-live="polite">

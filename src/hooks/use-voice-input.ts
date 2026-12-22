@@ -28,6 +28,28 @@ type SpeechWindow = Window & {
   webkitSpeechRecognition?: new () => SpeechRecognizer;
 };
 
+/** If the browser goes this long without a word or an error, treat the recogniser as dead. */
+const SILENCE_MS = 8000;
+
+export const KEYBOARD_VOICE_HINT =
+  'Now tap the mic on your keyboard and speak. No mic there? Turn on Dictation in Settings › General › Keyboard.';
+
+/**
+ * iPhone and iPad apps opened from the Home Screen expose speech recognition, but it can listen
+ * forever without returning a result (https://bugs.webkit.org/show_bug.cgi?id=321436).
+ * Keyboard dictation works there, so we use that instead.
+ */
+export function needsKeyboardDictation(nav: Navigator): boolean {
+  return (nav as Navigator & { standalone?: boolean }).standalone === true && nav.maxTouchPoints > 0;
+}
+
+/** Must run directly inside the tap handler, or iOS will not open the keyboard. */
+export function openKeyboard(input: HTMLInputElement | null) {
+  // An input that already has focus only reopens the keyboard after a blur.
+  input?.blur();
+  input?.focus();
+}
+
 export type VoiceLang = 'en-IN' | 'hi-IN';
 
 const ERRORS: Record<string, string> = {
@@ -48,6 +70,7 @@ type Options = {
 
 export function useVoiceInput(options: Options) {
   const [supported, setSupported] = useState(false);
+  const [viaKeyboard, setViaKeyboard] = useState(false);
   const [listening, setListening] = useState(false);
   const recognizer = useRef<SpeechRecognizer | null>(null);
   const handlers = useRef(options);
@@ -55,7 +78,9 @@ export function useVoiceInput(options: Options) {
 
   useEffect(() => {
     const w = window as SpeechWindow;
-    setSupported(Boolean(w.SpeechRecognition ?? w.webkitSpeechRecognition));
+    const keyboard = needsKeyboardDictation(navigator);
+    setViaKeyboard(keyboard);
+    setSupported(keyboard || Boolean(w.SpeechRecognition ?? w.webkitSpeechRecognition));
     return () => {
       const active = recognizer.current;
       recognizer.current = null;
@@ -71,34 +96,50 @@ export function useVoiceInput(options: Options) {
     const r = new Recognition();
     let text = '';
     let failed = false;
-    r.lang = lang;
-    r.interimResults = true;
-    r.continuous = false;
-    r.maxAlternatives = 1;
-    r.onresult = (event) => {
-      text = Array.from(event.results, (result) => result[0].transcript)
-        .join(' ')
-        .trim();
-      handlers.current.onTranscript(text);
-    };
-    r.onerror = (event) => {
-      failed = true;
-      if (event.error !== 'aborted') {
-        handlers.current.onError(ERRORS[event.error] ?? 'Voice input failed. Try again.');
-      }
-    };
-    r.onend = () => {
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      clearTimeout(watchdog);
       // Ignore a recogniser that was replaced or whose component has gone away.
       if (recognizer.current !== r) return;
       recognizer.current = null;
       setListening(false);
       if (text && !failed) handlers.current.onDone(text);
     };
+    const restartWatchdog = () => {
+      clearTimeout(watchdog);
+      watchdog = setTimeout(() => {
+        if (recognizer.current !== r) return;
+        if (!text) handlers.current.onError(ERRORS['no-speech']);
+        finish();
+        r.abort();
+      }, SILENCE_MS);
+    };
+    r.lang = lang;
+    r.interimResults = true;
+    r.continuous = false;
+    r.maxAlternatives = 1;
+    r.onresult = (event) => {
+      if (recognizer.current !== r) return;
+      restartWatchdog();
+      text = Array.from(event.results, (result) => result[0].transcript)
+        .join(' ')
+        .trim();
+      handlers.current.onTranscript(text);
+    };
+    r.onerror = (event) => {
+      if (recognizer.current !== r) return;
+      failed = true;
+      if (event.error !== 'aborted') {
+        handlers.current.onError(ERRORS[event.error] ?? 'Voice input failed. Try again.');
+      }
+    };
+    r.onend = finish;
 
     recognizer.current = r;
     try {
       r.start();
       setListening(true);
+      restartWatchdog();
     } catch {
       recognizer.current = null;
       handlers.current.onError('Could not start the microphone. Try again.');
@@ -107,5 +148,5 @@ export function useVoiceInput(options: Options) {
 
   const stop = useCallback(() => recognizer.current?.stop(), []);
 
-  return { supported, listening, start, stop };
+  return { supported, viaKeyboard, listening, start, stop };
 }

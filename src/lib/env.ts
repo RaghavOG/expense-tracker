@@ -57,10 +57,6 @@ export function getGmailAppPassword(): string | undefined {
   return raw.replace(/\s/g, '');
 }
 
-export function getGmailFrom(): string | undefined {
-  return readEnv('GMAIL_FROM');
-}
-
 /** Base for links in emails. */
 export function getAppBaseUrl(): string {
   // Production always uses the public domain, whatever an old env var still says.

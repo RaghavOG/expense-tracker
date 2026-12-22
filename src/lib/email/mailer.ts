@@ -2,10 +2,10 @@ import nodemailer from 'nodemailer';
 import type Transporter from 'nodemailer/lib/mailer';
 import {
   getGmailAppPassword,
-  getGmailFrom,
   getGmailMailId,
   isEmailConfigured,
 } from '@/lib/env';
+import { SITE_NAME } from '@/lib/site';
 
 let transporter: Transporter | null = null;
 
@@ -26,6 +26,10 @@ function getTransporter(): Transporter {
   return transporter;
 }
 
+export function senderAddress(): { name: string; address: string } {
+  return { name: SITE_NAME, address: getGmailMailId() ?? '' };
+}
+
 export async function sendMail(options: {
   to: string;
   subject: string;
@@ -36,9 +40,9 @@ export async function sendMail(options: {
     throw new Error('Email is not configured');
   }
 
-  const from = getGmailFrom() ?? getGmailMailId();
   await getTransporter().sendMail({
-    from,
+    // The name is fixed here so an env var copied from another project can't rebrand our mail.
+    from: senderAddress(),
     to: options.to,
     subject: options.subject,
     text: options.text,

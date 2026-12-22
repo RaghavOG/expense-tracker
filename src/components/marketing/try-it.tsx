@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { MicButton } from '@/components/quick-add/mic-button';
-import { useVoiceInput } from '@/hooks/use-voice-input';
+import { KEYBOARD_VOICE_HINT, openKeyboard, useVoiceInput } from '@/hooks/use-voice-input';
 import { getCategoryColor, getCategoryLabel } from '@/lib/categories';
 import { dateFromDayKey } from '@/lib/expense-dates';
 import { formatCurrency, formatGroupDateHeader } from '@/lib/format';
@@ -12,6 +12,7 @@ const EXAMPLES = ['swiggy 280 and uber 150', 'dinner 900 split with Sam', 'kal c
 
 /** The real parser from the app, running in the visitor's browser. Nothing is saved. */
 export function TryIt() {
+  const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(EXAMPLES[0]);
   const [message, setMessage] = useState<string | null>(null);
   const voice = useVoiceInput({
@@ -28,6 +29,7 @@ export function TryIt() {
       </label>
       <div className="mt-2 flex items-center gap-2 rounded-2xl border border-input bg-background p-2 pl-4 focus-within:border-primary">
         <input
+          ref={inputRef}
           id="try-it"
           value={text}
           maxLength={300}
@@ -41,7 +43,11 @@ export function TryIt() {
             listening={voice.listening}
             onClick={() => {
               setMessage(null);
-              if (voice.listening) voice.stop();
+              if (voice.viaKeyboard) {
+                setText('');
+                setMessage(KEYBOARD_VOICE_HINT);
+                openKeyboard(inputRef.current);
+              } else if (voice.listening) voice.stop();
               else {
                 setText('');
                 voice.start('en-IN');
@@ -50,7 +56,7 @@ export function TryIt() {
           />
         )}
       </div>
-      {message && <p className="mt-2 text-sm text-expense">{message}</p>}
+      {message && <p className="mt-2 text-sm font-medium">{message}</p>}
 
       <ul className="mt-4 min-h-36 divide-y divide-border" aria-live="polite">
         {entries.map((e, i) => (

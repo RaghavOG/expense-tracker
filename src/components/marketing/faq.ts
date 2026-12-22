@@ -3,7 +3,7 @@ export const FAQ = [
   {
     question: 'How does voice entry work?',
     answer:
-      'Tap the mic and say something like “uber 150 yesterday”. Your browser turns speech into text, and the app reads the amount, category and date from it. It works in Chrome, Edge and Safari, in English and Hindi. Your browser may use its own online speech service to do this.',
+      'Tap the mic and say something like “uber 150 yesterday”. Your browser turns speech into text, and the app reads the amount, category and date from it. It works in Chrome, Edge and Safari, in English and Hindi. In the iPhone Home Screen app, the mic button opens your keyboard so you can use its dictation. Your browser may use its own online speech service to do this.',
   },
   {
     question: 'Can I split expenses with friends?',
