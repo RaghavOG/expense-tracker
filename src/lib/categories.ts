@@ -103,7 +103,10 @@ export function isExpenseCategory(value: string): value is ExpenseCategory {
 
 export function normalizeCategory(value: string): ExpenseCategory {
   if (isExpenseCategory(value)) return value;
-  return LEGACY_CATEGORY_MAP[value] ?? 'misc';
+  const key = value.trim().toLowerCase();
+  // CSV exports carry labels ("Online food"), so an export must import back unchanged.
+  const byLabel = EXPENSE_CATEGORIES.find((c) => CATEGORY_LABELS[c].toLowerCase() === key);
+  return byLabel ?? LEGACY_CATEGORY_MAP[key] ?? 'misc';
 }
 
 export function getCategoryLabel(category: string): string {

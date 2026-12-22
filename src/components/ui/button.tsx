@@ -4,23 +4,23 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center whitespace-nowrap rounded-xl text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 touch-target active:scale-[0.97]',
+  'inline-flex items-center justify-center whitespace-nowrap rounded-xl text-sm hover:brightness-105 font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 touch-target active:scale-[0.97]',
   {
     variants: {
       variant: {
         default:
           'bg-primary text-primary-foreground active:bg-primary-active shadow-hairline',
         secondary:
-          'border border-hairline bg-background text-foreground active:bg-secondary',
+          'border border-hairline bg-card text-foreground hover:bg-muted active:bg-secondary',
         outline:
-          'border border-hairline bg-background text-foreground active:bg-card',
-        ghost: 'text-foreground active:bg-card',
+          'border border-hairline bg-card text-foreground hover:bg-muted active:bg-muted',
+        ghost: 'text-foreground hover:bg-muted active:bg-muted',
         destructive: 'bg-destructive text-destructive-foreground active:opacity-90',
       },
       size: {
         default: 'h-10 px-5 py-2',
-        sm: 'h-9 rounded-md px-3 text-xs',
-        lg: 'h-11 rounded-md px-6',
+        sm: 'h-9 rounded-lg px-3 text-sm',
+        lg: 'h-12 px-6 text-base font-bold',
         icon: 'h-10 w-10',
       },
     },

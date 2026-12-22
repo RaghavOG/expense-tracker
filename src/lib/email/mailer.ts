@@ -4,7 +4,7 @@ import {
   getGmailAppPassword,
   getGmailFrom,
   getGmailMailId,
-  isPasswordResetEmailConfigured,
+  isEmailConfigured,
 } from '@/lib/env';
 
 let transporter: Transporter | null = null;
@@ -32,7 +32,7 @@ export async function sendMail(options: {
   text: string;
   html: string;
 }): Promise<void> {
-  if (!isPasswordResetEmailConfigured()) {
+  if (!isEmailConfigured()) {
     throw new Error('Email is not configured');
   }
 

@@ -1,23 +1,29 @@
 'use client';
 
+import { Mail, Trash2 } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { SegmentTabs } from '@/components/ui/segment-tabs';
 import { CategoryFilterSelect } from '@/components/expenses/category-filter-select';
+import { ExpenseGroup, ExpenseRow } from '@/components/expenses/expense-row';
+import { ExpenseNotifyDialog } from '@/components/expenses/expense-notify-dialog';
+import { useQuickAdd } from '@/components/quick-add/quick-add-provider';
 import { useToast } from '@/components/ui/toast';
 import {
   getCategoryColor,
   getCategoryLabel,
   normalizeCategory,
 } from '@/lib/categories';
-import { formatCurrency, formatAddedWhen, formatExpenseWhen } from '@/lib/format';
+import { emitExpensesChanged, onExpensesChanged } from '@/lib/expense-events';
+import { formatCurrency } from '@/lib/format';
+import { groupByDay } from '@/lib/group-by-day';
 import type { ExpenseRecord } from '@/types/expense';
 
 type ApiResponse<T> = { success: true; data: T } | { success: false; error: string };
+
+const PAGE_SIZE = 200;
 
 type ViewMode = 'list' | 'category';
 
@@ -60,6 +66,7 @@ function groupExpensesByCategory(expenses: ExpenseRecord[]): CategoryGroup[] {
 
 export function ExpenseList() {
   const { show } = useToast();
+  const selfName = useQuickAdd().data.selfName;
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
   const [category, setCategory] = useState('');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
@@ -67,7 +74,12 @@ export function ExpenseList() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notifyExpense, setNotifyExpense] = useState<ExpenseRecord | null>(null);
 
+  const [limit, setLimit] = useState(PAGE_SIZE);
+
+  const hasMore = expenses.length >= limit;
+  const days = useMemo(() => groupByDay(expenses), [expenses]);
   const categoryGroups = useMemo(() => groupExpensesByCategory(expenses), [expenses]);
   const grandTotal = useMemo(
     () => Math.round(expenses.reduce((s, e) => s + e.totalAmount, 0) * 100) / 100,
@@ -79,30 +91,35 @@ export function ExpenseList() {
     return () => clearTimeout(t);
   }, [search]);
 
+  const latest = useRef(0);
   const load = useCallback(async () => {
+    // Typing fires overlapping requests; only the newest may update the list.
+    const request = ++latest.current;
     setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams();
       if (category) params.set('category', category);
       if (debouncedSearch) params.set('q', debouncedSearch);
-      params.set('sort', 'added');
-      const qs = params.toString();
-      const res = await fetch(`/api/expenses${qs ? `?${qs}` : ''}`);
+      params.set('sort', 'expenseDate');
+      params.set('limit', String(limit));
+      const res = await fetch(`/api/expenses?${params.toString()}`);
+
       const json = (await res.json()) as ApiResponse<ExpenseRecord[]>;
       if (!json.success) {
         throw new Error(json.error);
       }
-      setExpenses(json.data);
+      if (request === latest.current) setExpenses(json.data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load');
+      if (request === latest.current) setError(e instanceof Error ? e.message : 'Failed to load');
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
-  }, [category, debouncedSearch]);
+  }, [category, debouncedSearch, limit]);
 
   useEffect(() => {
     void load();
+    return onExpensesChanged(() => void load());
   }, [load]);
 
   async function handleDelete(id: string) {
@@ -112,7 +129,7 @@ export function ExpenseList() {
       const json = (await res.json()) as ApiResponse<{ deleted: boolean }>;
       if (!json.success) throw new Error(json.error);
       show('Expense deleted', 'success');
-      await load();
+      emitExpensesChanged();
     } catch (e) {
       show(e instanceof Error ? e.message : 'Delete failed', 'error');
     }
@@ -126,169 +143,158 @@ export function ExpenseList() {
     window.location.href = `/api/expenses/export${qs ? `?${qs}` : ''}`;
   }
 
+  const rows = (items: ExpenseRecord[]) =>
+    items.map((exp) => (
+      <li key={exp.id}>
+        <ExpenseRow
+          expense={exp}
+          selfName={selfName}
+          actions={
+            <div className="flex shrink-0 pr-2">
+              {exp.splits.length > 1 && (
+                <RowAction label="Email people on this split" onClick={() => setNotifyExpense(exp)}>
+                  <Mail className="h-4 w-4" />
+                </RowAction>
+              )}
+              <RowAction label="Delete" onClick={() => void handleDelete(exp.id)}>
+                <Trash2 className="h-4 w-4" />
+              </RowAction>
+            </div>
+          }
+        />
+      </li>
+    ));
+
   return (
-    <div className="space-y-4">
-      <Input
-        placeholder="Search note, payer, person…"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
-      <CategoryFilterSelect value={category} onChange={setCategory} />
-
-      <SegmentTabs
-        options={[
-          { value: 'list', label: 'All' },
-          { value: 'category', label: 'By category' },
-        ]}
-        value={viewMode}
-        onChange={setViewMode}
-      />
-
-      <div className="flex gap-2">
-        <Button type="button" variant="outline" size="sm" className="flex-1" onClick={handleExport}>
-          Export CSV
-        </Button>
-        <Button type="button" variant="outline" size="sm" className="flex-1" asChild>
-          <Link href="/add?bulk=1">Bulk add</Link>
-        </Button>
-        <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => void load()}>
-          Refresh
-        </Button>
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Input
+          type="search"
+          aria-label="Search expenses"
+          placeholder="Search note, payer, person…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <CategoryFilterSelect value={category} onChange={setCategory} />
       </div>
 
-      {loading && <p className="text-sm text-muted-foreground">Loading…</p>}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <SegmentTabs
+          options={[
+            { value: 'list', label: 'By day' },
+            { value: 'category', label: 'By category' },
+          ]}
+          value={viewMode}
+          onChange={setViewMode}
+          className="min-w-56 flex-1 sm:flex-none"
+        />
+        <div className="ml-auto flex gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/add?bulk=1">Import</Link>
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={handleExport}>
+            Export CSV
+          </Button>
+        </div>
+      </div>
 
-      {!loading && expenses.length === 0 && (
-        <p className="text-sm text-muted-foreground">No expenses found.</p>
+      {error && (
+        <div role="alert" className="flex items-center justify-between gap-3 text-sm text-destructive">
+          {error}
+          <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
+            Try again
+          </Button>
+        </div>
       )}
 
-      {!loading && expenses.length > 0 && (
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>
-            {expenses.length} expense{expenses.length === 1 ? '' : 's'}
-            {viewMode === 'list' ? ' · newest added first' : ` · ${categoryGroups.length} categories`}
+      {loading && expenses.length === 0 && (
+        <div className="h-64 animate-pulse rounded-2xl bg-muted" aria-label="Loading expenses" />
+      )}
+
+      {!loading && !error && expenses.length === 0 && (
+        <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+          {category || debouncedSearch
+            ? 'Nothing matches. Try another word or category.'
+            : 'No expenses yet. Tap + to add your first one.'}
+        </p>
+      )}
+
+      {expenses.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {hasMore ? `Latest ${expenses.length}` : expenses.length} expense
+          {expenses.length === 1 ? '' : 's'},{' '}
+          <span className="font-semibold tabular-nums text-foreground">
+            {formatCurrency(grandTotal)}
           </span>
-          <span className="font-semibold text-foreground">{formatCurrency(grandTotal)}</span>
-        </div>
+        </p>
       )}
 
-      {viewMode === 'category' && !loading && categoryGroups.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-          {categoryGroups.map((group) => (
-            <button
+      {viewMode === 'list'
+        ? days.map((day) => (
+            <ExpenseGroup key={day.key} title={day.label} total={day.total}>
+              {rows(day.items)}
+            </ExpenseGroup>
+          ))
+        : categoryGroups.map((group) => (
+            <ExpenseGroup
               key={group.category}
-              type="button"
-              onClick={() => {
-                document.getElementById(`category-${group.category}`)?.scrollIntoView({
-                  behavior: 'smooth',
-                  block: 'start',
-                });
-              }}
-              className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-left text-xs hover:bg-muted/80 transition-colors"
-            >
-              <span
-                className="inline-block h-2 w-2 rounded-full mr-1.5 align-middle"
-                style={{ backgroundColor: group.color }}
-              />
-              <span className="font-medium">{group.label}</span>
-              <span className="text-muted-foreground ml-1">{formatCurrency(group.total)}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {viewMode === 'list' && (
-        <ul className="space-y-3">
-          {expenses.map((exp) => (
-            <li key={exp.id}>
-              <ExpenseCard exp={exp} onDelete={() => void handleDelete(exp.id)} />
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {viewMode === 'category' && (
-        <div className="space-y-6">
-          {categoryGroups.map((group) => (
-            <section key={group.category} id={`category-${group.category}`} className="space-y-3">
-              <div className="flex items-center justify-between gap-2 sticky top-0 z-10 bg-background/95 backdrop-blur-sm py-2 -mx-1 px-1">
-                <div className="flex items-center gap-2 min-w-0">
+              total={group.total}
+              title={
+                <span className="inline-flex items-center gap-2">
                   <span
-                    className="h-3 w-3 shrink-0 rounded-full"
+                    className="h-2.5 w-2.5 rounded-full"
                     style={{ backgroundColor: group.color }}
                   />
-                  <h2 className="font-bold text-sm truncate">{group.label}</h2>
-                  <Badge variant="secondary" className="text-[10px] shrink-0">
-                    {group.count}
-                  </Badge>
-                </div>
-                <span className="text-sm font-bold text-expense shrink-0">
-                  {formatCurrency(group.total)}
+                  {group.label} · {group.count}
                 </span>
-              </div>
-              <ul className="space-y-3">
-                {group.items.map((exp) => (
-                  <li key={exp.id}>
-                    <ExpenseCard exp={exp} onDelete={() => void handleDelete(exp.id)} compact />
-                  </li>
-                ))}
-              </ul>
-            </section>
+              }
+            >
+              {rows(group.items)}
+            </ExpenseGroup>
           ))}
-        </div>
+
+      {hasMore && (
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full"
+          disabled={loading}
+          onClick={() => setLimit((n) => n + PAGE_SIZE)}
+        >
+          {loading ? 'Loading…' : 'Show older'}
+        </Button>
+      )}
+
+      {notifyExpense && (
+        <ExpenseNotifyDialog
+          expense={notifyExpense}
+          selfName={selfName}
+          open
+          onClose={() => setNotifyExpense(null)}
+        />
       )}
     </div>
   );
 }
 
-function ExpenseCard({
-  exp,
-  onDelete,
-  compact,
+function RowAction({
+  label,
+  onClick,
+  children,
 }: {
-  exp: ExpenseRecord;
-  onDelete: () => void;
-  compact?: boolean;
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
 }) {
   return (
-    <Card>
-      <CardContent className="p-4 space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-semibold">{formatCurrency(exp.totalAmount)}</span>
-              {!compact && (
-                <Badge variant="secondary">{getCategoryLabel(exp.category)}</Badge>
-              )}
-            </div>
-            <p className="text-sm text-muted-foreground mt-1">
-              Paid by {exp.paidBy} · {formatExpenseWhen(exp.expenseDate)}
-            </p>
-            {!compact && (
-              <p className="text-xs text-muted-foreground">{formatAddedWhen(exp.addedAt)}</p>
-            )}
-            {exp.note && <p className="text-sm mt-1">{exp.note}</p>}
-            <p className="text-xs text-muted-foreground mt-2">
-              {exp.splits.map((s) => `${s.person}: ${formatCurrency(s.amount)}`).join(' · ')}
-            </p>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <Button asChild variant="outline" size="sm" className="flex-1">
-            <Link href={`/expenses/${exp.id}/edit`}>Edit</Link>
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            className="flex-1"
-            onClick={onDelete}
-          >
-            Delete
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      {children}
+    </button>
   );
 }

@@ -1,287 +1,168 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
-import { useTheme } from 'next-themes';
+import { useState } from 'react';
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
-  Legend,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { Button } from '@/components/ui/button';
+import { RankedBars } from '@/components/charts/ranked-bars';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { SegmentTabs } from '@/components/ui/segment-tabs';
+import { useToast } from '@/components/ui/toast';
 import { formatCurrency } from '@/lib/format';
 import type { ChartPayload } from '@/types/chart';
 
 type ApiResponse<T> = { success: true; data: T } | { success: false; error: string };
 
-const PERIOD_OPTIONS = [
-  { days: 7, label: '7 days' },
-  { days: 14, label: '14 days' },
-  { days: 30, label: '30 days' },
-] as const;
+type Period = '7' | '14' | '30' | '90';
+const PERIODS: Array<{ value: Period; label: string }> = [
+  { value: '7', label: '7d' },
+  { value: '14', label: '14d' },
+  { value: '30', label: '30d' },
+  { value: '90', label: '90d' },
+];
 
-function ChartTooltip({
+const compactRupees = new Intl.NumberFormat('en-IN', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+
+function DayTooltip({
   active,
   payload,
   label,
 }: {
   active?: boolean;
-  payload?: Array<{ value: number; name: string; color?: string }>;
+  payload?: Array<{ value: number }>;
   label?: string;
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-md">
-      {label && <p className="font-medium mb-1">{label}</p>}
-      {payload.map((entry, i) => (
-        <p key={i} style={{ color: entry.color }}>
-          {entry.name}: {formatCurrency(entry.value)}
-        </p>
-      ))}
+    <div className="rounded-xl border border-border bg-card px-3 py-2 text-sm shadow-lift">
+      <p className="text-muted-foreground">{label}</p>
+      <p className="font-bold tabular-nums">{formatCurrency(payload[0].value)}</p>
     </div>
   );
 }
 
-type SpendingGraphsProps = {
-  initialData: ChartPayload;
-};
-
-export function SpendingGraphs({ initialData }: SpendingGraphsProps) {
-  const { resolvedTheme } = useTheme();
+export function SpendingGraphs({ initialData }: { initialData: ChartPayload }) {
+  const { show } = useToast();
   const [data, setData] = useState(initialData);
-  const [days, setDays] = useState(14);
+  const [period, setPeriod] = useState<Period>('14');
   const [loading, setLoading] = useState(false);
 
-  const axisTick = useMemo(
-    () => ({
-      fontSize: 10,
-      fill: resolvedTheme === 'dark' ? 'hsl(215 20% 65%)' : 'hsl(215 16% 47%)',
-    }),
-    [resolvedTheme],
-  );
-
-  const load = useCallback(async (d: number) => {
+  async function selectPeriod(next: Period) {
+    if (loading || next === period) return;
+    const previous = period;
+    setPeriod(next);
     setLoading(true);
     try {
-      const res = await fetch(`/api/charts?days=${d}`);
+      const res = await fetch(`/api/charts?days=${next}`);
       const json = (await res.json()) as ApiResponse<ChartPayload>;
       if (!json.success) throw new Error(json.error);
       setData(json.data);
-    } catch {
-      /* keep previous data */
+    } catch (e) {
+      setPeriod(previous);
+      show(e instanceof Error ? e.message : 'Could not load that period', 'error');
     } finally {
       setLoading(false);
     }
-  }, []);
-
-  function selectPeriod(d: number) {
-    setDays(d);
-    if (d === 14) {
-      setData(initialData);
-      return;
-    }
-    void load(d);
   }
 
-  const pieData = data.byCategory.map((c) => ({
-    name: c.label,
-    value: c.amount,
-    fill: c.color,
-  }));
-
-  const hasData = data.totalSpent > 0 || data.daily.some((d) => d.amount > 0);
-
-  if (!hasData) {
-    return (
-      <Card>
-        <CardContent className="p-6 text-center text-sm text-muted-foreground">
-          No spending data yet. Add expenses to see graphs.
-        </CardContent>
-      </Card>
-    );
-  }
+  const periodTotal = Math.round(data.daily.reduce((s, d) => s + d.amount, 0) * 100) / 100;
+  const average = data.daily.length > 0 ? Math.round(periodTotal / data.daily.length) : 0;
+  const axisTick = { fontSize: 12, fill: 'hsl(var(--muted-foreground))' };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        {PERIOD_OPTIONS.map((opt) => (
-          <Button
-            key={opt.days}
-            type="button"
-            size="sm"
-            variant={days === opt.days ? 'default' : 'outline'}
-            disabled={loading}
-            onClick={() => selectPeriod(opt.days)}
-          >
-            {opt.label}
-          </Button>
-        ))}
-      </div>
-
+    <div className="space-y-5">
       <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base">Daily spending</CardTitle>
-          <p className="text-xs text-muted-foreground">Your share per day</p>
-        </CardHeader>
-        <CardContent>
-          <div className="h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data.daily} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="spendGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                <XAxis dataKey="label" tick={axisTick} interval="preserveStartEnd" />
-                <YAxis tick={axisTick} tickFormatter={(v) => `₹${v}`} width={48} />
-                <Tooltip content={<ChartTooltip />} />
-                <Area
-                  type="monotone"
-                  dataKey="amount"
-                  name="Spent"
-                  stroke="hsl(var(--primary))"
-                  fill="url(#spendGradient)"
-                  strokeWidth={2}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+        <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <CardTitle>Daily spending</CardTitle>
+            <p className="mt-1 text-sm text-muted-foreground">
+              <span className="font-semibold tabular-nums text-foreground">
+                {formatCurrency(periodTotal)}
+              </span>{' '}
+              in {data.daily.length} days, about {formatCurrency(average)} a day
+            </p>
           </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base">Daily trend (line)</CardTitle>
+          <SegmentTabs
+            options={PERIODS}
+            value={period}
+            onChange={(v) => void selectPeriod(v)}
+            className="sm:w-64"
+          />
         </CardHeader>
         <CardContent>
-          <div className="h-48 w-full">
+          <div className={`h-64 w-full transition-opacity ${loading ? 'opacity-50' : ''}`}>
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data.daily} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                <XAxis dataKey="label" tick={axisTick} />
-                <YAxis tick={axisTick} tickFormatter={(v) => `₹${v}`} width={48} />
-                <Tooltip content={<ChartTooltip />} />
-                <Line
-                  type="monotone"
-                  dataKey="amount"
-                  name="Spent"
-                  stroke="hsl(var(--primary))"
-                  strokeWidth={2}
-                  dot={{ r: 3 }}
-                  activeDot={{ r: 5 }}
+              <BarChart data={data.daily} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
+                <XAxis
+                  dataKey="label"
+                  tick={axisTick}
+                  tickLine={false}
+                  axisLine={false}
+                  minTickGap={24}
                 />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Category pie</CardTitle>
-            <p className="text-xs text-muted-foreground">{data.periodLabel}</p>
-          </CardHeader>
-          <CardContent>
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={pieData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={80}
-                    paddingAngle={2}
-                  >
-                    {pieData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.fill} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(value) => formatCurrency(Number(value ?? 0))} />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Category bars</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={data.byCategory}
-                  layout="vertical"
-                  margin={{ top: 4, right: 12, left: 4, bottom: 4 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                  <XAxis type="number" tick={axisTick} tickFormatter={(v) => `₹${v}`} />
-                  <YAxis type="category" dataKey="label" width={88} tick={{ ...axisTick, fontSize: 9 }} />
-                  <Tooltip content={<ChartTooltip />} />
-                  <Bar dataKey="amount" name="Spent" radius={[0, 4, 4, 0]}>
-                    {data.byCategory.map((entry) => (
-                      <Cell key={entry.category} fill={entry.color} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base">Spending by group</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.byGroup} margin={{ top: 8, right: 8, left: 0, bottom: 24 }}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                <XAxis dataKey="label" tick={axisTick} angle={-20} textAnchor="end" height={50} />
-                <YAxis tick={axisTick} tickFormatter={(v) => `₹${v}`} width={48} />
-                <Tooltip content={<ChartTooltip />} />
-                <Bar dataKey="amount" name="Spent" radius={[4, 4, 0, 0]}>
-                  {data.byGroup.map((entry) => (
-                    <Cell key={entry.groupId} fill={entry.color} />
-                  ))}
-                </Bar>
+                <YAxis
+                  tick={axisTick}
+                  tickLine={false}
+                  axisLine={false}
+                  width={48}
+                  tickFormatter={(v: number) => `₹${compactRupees.format(v)}`}
+                />
+                <Tooltip content={<DayTooltip />} cursor={{ fill: 'hsl(var(--muted))' }} />
+                <Bar
+                  dataKey="amount"
+                  fill="hsl(var(--primary))"
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={24}
+                  isAnimationActive={false}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base">Month total</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-3xl font-bold">{formatCurrency(data.totalSpent)}</p>
-          <p className="text-sm text-muted-foreground mt-1">{data.periodLabel}</p>
-        </CardContent>
-      </Card>
+      {data.totalSpent > 0 ? (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>By category</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                {data.periodLabel}, {formatCurrency(data.totalSpent)}
+              </p>
+            </CardHeader>
+            <CardContent>
+              <RankedBars
+                total={data.totalSpent}
+                items={data.byCategory.map((c) => ({ ...c, key: c.category }))}
+              />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>By group</CardTitle>
+              <p className="text-sm text-muted-foreground">Related categories together</p>
+            </CardHeader>
+            <CardContent>
+              <RankedBars
+                total={data.totalSpent}
+                items={data.byGroup.map((g) => ({ ...g, key: g.groupId }))}
+              />
+            </CardContent>
+          </Card>
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">Nothing spent this month yet.</p>
+      )}
     </div>
   );
 }

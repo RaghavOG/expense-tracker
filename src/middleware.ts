@@ -3,6 +3,9 @@ import type { NextRequest } from 'next/server';
 import { SESSION_COOKIE, verifySessionToken } from '@/lib/auth/session';
 
 const PUBLIC_PATHS = [
+  // Signed-out visitors and search engines get the landing page here.
+  '/',
+  '/manifest.webmanifest',
   '/login',
   '/register',
   '/forgot-password',
@@ -15,9 +18,11 @@ const PUBLIC_PATHS = [
   '/api/health',
 ];
 
+/** Pointless once signed in. Not /reset-password: its emailed link must always open. */
+const SIGNED_OUT_ONLY = ['/login', '/register', '/forgot-password'];
+
 function isPublic(pathname: string): boolean {
-  if (PUBLIC_PATHS.includes(pathname)) return true;
-  return false;
+  return PUBLIC_PATHS.includes(pathname);
 }
 
 /** Never run auth on Next.js assets or static files. */
@@ -33,31 +38,24 @@ function isStaticAsset(pathname: string): boolean {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (isStaticAsset(pathname) || isPublic(pathname)) {
-    return NextResponse.next();
-  }
+
+  if (isStaticAsset(pathname)) return NextResponse.next();
 
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   const session = token ? await verifySessionToken(token) : null;
+
+  if (session && SIGNED_OUT_ONLY.includes(pathname)) {
+    return NextResponse.redirect(new URL('/', request.url));
+  }
+  if (isPublic(pathname)) return NextResponse.next();
 
   if (!session) {
     if (pathname.startsWith('/api/')) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
     const loginUrl = new URL('/login', request.url);
-    if (pathname !== '/') {
-      loginUrl.searchParams.set('from', pathname);
-    }
+    loginUrl.searchParams.set('from', pathname + request.nextUrl.search);
     return NextResponse.redirect(loginUrl);
-  }
-
-  if (
-    pathname === '/login' ||
-    pathname === '/register' ||
-    pathname === '/forgot-password' ||
-    pathname === '/reset-password'
-  ) {
-    return NextResponse.redirect(new URL('/', request.url));
   }
 
   return NextResponse.next();

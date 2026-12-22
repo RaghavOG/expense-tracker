@@ -5,7 +5,7 @@ import { SESSION_MAX_AGE_SECONDS } from '@/lib/auth/session-constants';
 import { SESSION_COOKIE, createSessionToken } from '@/lib/auth/session';
 import { sessionCookieOptions } from '@/lib/cookie-options';
 import { UpdateProfileSchema } from '@/server/schemas/auth.schema';
-import { updateDisplayName } from '@/server/services/user.service';
+import { updateProfile } from '@/server/services/user.service';
 
 export async function PATCH(request: Request) {
   try {
@@ -15,8 +15,12 @@ export async function PATCH(request: Request) {
     }
 
     const body: unknown = await request.json();
-    const { displayName } = UpdateProfileSchema.parse(body);
-    const user = await updateDisplayName(session.userId, displayName);
+    const parsed = UpdateProfileSchema.parse(body);
+    const user = await updateProfile(session.userId, {
+      displayName: parsed.displayName,
+      upiId: parsed.upiId,
+      upiQrDataUrl: parsed.upiQrDataUrl,
+    });
 
     const token = await createSessionToken({
       userId: user.id,
@@ -32,6 +36,6 @@ export async function PATCH(request: Request) {
       return jsonError(err.errors.map((e) => e.message).join('; '), 400);
     }
     const message = err instanceof Error ? err.message : 'Update failed';
-    return jsonError(message, 500);
+    return jsonError(message, message.includes('already has this name') ? 409 : 500);
   }
 }

@@ -1,32 +1,48 @@
-export const dynamic = 'force-dynamic';
-
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { BalanceHero } from '@/components/dashboard/balance-hero';
 import { BudgetAlerts } from '@/components/dashboard/budget-alerts';
 import { ChartsSection } from '@/components/dashboard/charts-section';
 import { InsightsPanel } from '@/components/dashboard/insights-panel';
-import { QuickAddStrip } from '@/components/dashboard/quick-add-strip';
 import { TransactionFeed } from '@/components/dashboard/transaction-feed';
+import { Landing } from '@/components/marketing/landing';
+import { QuickAddBox } from '@/components/quick-add/quick-add-box';
+import { getCachedSession } from '@/lib/auth/cached-session';
 
-function BelowFoldFallback() {
-  return <div className="h-32 animate-pulse rounded-2xl bg-muted/50" aria-hidden />;
+export const metadata: Metadata = { alternates: { canonical: '/' } };
+
+export const dynamic = 'force-dynamic';
+
+function Skeleton({ className }: { className: string }) {
+  return <div className={`animate-pulse rounded-2xl bg-muted ${className}`} aria-hidden />;
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  const session = await getCachedSession();
+  if (!session) return <Landing />;
+
   return (
-    <div className="space-y-6 pb-2">
-      <BalanceHero />
-      <QuickAddStrip />
-      <TransactionFeed />
-      <Suspense fallback={<BelowFoldFallback />}>
-        <ChartsSection />
-      </Suspense>
-      <Suspense fallback={null}>
-        <BudgetAlerts />
-      </Suspense>
-      <Suspense fallback={null}>
+    <div className="grid grid-cols-1 gap-8 pt-2 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12 lg:pt-0">
+      <div className="space-y-8">
+        <Suspense fallback={<Skeleton className="h-52" />}>
+          <BalanceHero />
+        </Suspense>
+        <section aria-label="Add an expense">
+          <QuickAddBox />
+        </section>
+        <Suspense fallback={<Skeleton className="h-64" />}>
+          <TransactionFeed />
+        </Suspense>
+      </div>
+      <div className="space-y-5">
+        <Suspense fallback={<Skeleton className="h-48" />}>
+          <ChartsSection />
+        </Suspense>
+        <Suspense fallback={null}>
+          <BudgetAlerts />
+        </Suspense>
         <InsightsPanel />
-      </Suspense>
+      </div>
     </div>
   );
 }

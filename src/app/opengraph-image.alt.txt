@@ -1,0 +1,1 @@
+Expense Tracker. Say it, it is in your expenses. Example: Swiggy, online food, today, 280 rupees.

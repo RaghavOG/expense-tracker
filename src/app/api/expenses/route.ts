@@ -18,12 +18,15 @@ export async function GET(request: Request) {
     const sortParam = searchParams.get('sort');
     const sortBy = sortParam === 'expenseDate' ? 'expenseDate' : 'added';
 
+    const limit = Math.min(2000, Math.max(1, Number(searchParams.get('limit')) || 200));
+
     const expenses = await listExpenses(session.userId, {
       category,
       search,
       from: fromParam ? new Date(fromParam) : undefined,
       to: toParam ? new Date(toParam) : undefined,
       sortBy,
+      limit,
     });
 
     return jsonOk(expenses);

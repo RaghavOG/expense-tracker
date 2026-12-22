@@ -17,7 +17,7 @@ export function CategoryFilterSelect({ value, onChange, className }: CategoryFil
 
   return (
     <select
-      className={className ?? 'flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm'}
+      className={className ?? 'flex h-11 w-full rounded-xl border border-input bg-background px-3 text-sm'}
       value={value}
       onChange={(e) => onChange(e.target.value)}
     >

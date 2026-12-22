@@ -2,54 +2,58 @@
 @tailwind components;
 @tailwind utilities;
 
-/* DESIGN.md — Zepto/Blinkit-style fintech (mobile-first) */
+/* Design tokens — see DESIGN.md */
 :root {
-  --background: 210 40% 98%;
-  --foreground: 222 47% 11%;
+  --background: 230 33% 97%;
+  --foreground: 230 30% 10%;
   --card: 0 0% 100%;
-  --card-foreground: 222 47% 11%;
-  --primary: 239 84% 67%;
+  --card-foreground: 230 30% 10%;
+  --primary: 243 75% 59%;
   --primary-foreground: 0 0% 100%;
-  --primary-active: 239 84% 58%;
-  --secondary: 210 40% 96%;
-  --secondary-foreground: 222 47% 11%;
-  --muted: 210 40% 96%;
-  --muted-foreground: 215 16% 47%;
-  --accent: 210 40% 96%;
-  --accent-foreground: 222 47% 11%;
-  --destructive: 0 84% 60%;
+  --primary-active: 243 75% 51%;
+  --secondary: 230 25% 94%;
+  --secondary-foreground: 230 30% 10%;
+  --muted: 230 25% 93%;
+  --muted-foreground: 230 10% 42%;
+  --accent: 230 25% 90%;
+  --accent-foreground: 230 30% 10%;
+  --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 100%;
-  --success: 142 71% 45%;
+  --success: 152 76% 29%;
   --success-foreground: 0 0% 100%;
-  --expense: 0 84% 60%;
-  --income: 142 71% 45%;
-  --border: 214 32% 91%;
-  --input: 214 32% 91%;
-  --ring: 239 84% 67%;
+  --expense: 0 72% 48%;
+  --income: 152 76% 29%;
+  --border: 230 20% 89%;
+  --input: 230 16% 82%;
+  --ring: 243 75% 59%;
+  --surface-soft: 230 25% 94%;
+  --surface-dark: 230 30% 10%;
   --radius: 0.75rem;
 }
 
 .dark {
-  --background: 222 47% 11%;
-  --foreground: 210 40% 98%;
-  --card: 217 33% 17%;
-  --card-foreground: 210 40% 98%;
-  --primary: 239 84% 67%;
-  --primary-foreground: 0 0% 100%;
-  --primary-active: 239 84% 58%;
-  --secondary: 217 33% 17%;
-  --secondary-foreground: 210 40% 98%;
-  --muted: 217 33% 17%;
-  --muted-foreground: 215 20% 65%;
-  --accent: 217 33% 20%;
-  --accent-foreground: 210 40% 98%;
-  --destructive: 0 84% 60%;
-  --success: 142 71% 45%;
-  --expense: 0 84% 60%;
-  --income: 142 71% 45%;
-  --border: 217 33% 22%;
-  --input: 217 33% 22%;
-  --ring: 239 84% 67%;
+  --background: 230 25% 6%;
+  --foreground: 230 25% 96%;
+  --card: 230 20% 10%;
+  --card-foreground: 230 25% 96%;
+  --primary: 239 84% 70%;
+  --primary-foreground: 230 40% 8%;
+  --primary-active: 239 84% 63%;
+  --secondary: 230 17% 15%;
+  --secondary-foreground: 230 25% 96%;
+  --muted: 230 17% 15%;
+  --muted-foreground: 230 12% 65%;
+  --accent: 230 17% 20%;
+  --accent-foreground: 230 25% 96%;
+  --destructive: 0 72% 51%;
+  --success: 150 60% 52%;
+  --expense: 0 90% 70%;
+  --income: 150 60% 52%;
+  --border: 230 15% 18%;
+  --input: 230 14% 26%;
+  --ring: 239 84% 70%;
+  --surface-soft: 230 17% 15%;
+  --surface-dark: 230 25% 6%;
 }
 
 *,
@@ -59,6 +63,7 @@
 }
 
 html {
+  scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -79,13 +84,8 @@ h2,
 h3,
 .font-display {
   font-family: var(--font-sans, Inter, system-ui, sans-serif);
-  font-weight: 700;
   letter-spacing: -0.025em;
-}
-
-a {
-  color: hsl(var(--primary));
-  text-decoration: none;
+  text-wrap: balance;
 }
 
 button,
@@ -106,11 +106,11 @@ textarea {
   }
 
   .shadow-card {
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 1px 2px rgba(20, 22, 50, 0.05), 0 4px 16px -8px rgba(20, 22, 50, 0.08);
   }
 
   .dark .shadow-card {
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    box-shadow: none;
   }
 
   .scrollbar-none {
@@ -120,5 +120,18 @@ textarea {
 
   .scrollbar-none::-webkit-scrollbar {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

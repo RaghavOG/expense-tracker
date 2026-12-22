@@ -1,5 +1,16 @@
 import { filterForOverallSpend } from '@/lib/category-spend-settings';
-import { isDateInRange, startOfMonth, endOfMonth, startOfDay, endOfDay } from '@/lib/expense-dates';
+import {
+  addDays,
+  APP_TIME_ZONE,
+  calendarDayKey,
+  endOfDay,
+  endOfMonth,
+  endOfPreviousMonth,
+  startOfDay,
+  startOfMonth,
+  startOfPreviousMonth,
+} from '@/lib/expense-dates';
+import { formatMonth } from '@/lib/format';
 import { getPersonalSpendAmount } from '@/lib/person-match';
 import { aggregateByGroup, CATEGORY_COLORS, getCategoryColor, getCategoryLabel, normalizeCategory, type ExpenseCategory } from '@/lib/categories';
 import {
@@ -13,18 +24,6 @@ import { getExcludedFromOverallSpend } from '@/server/services/user.service';
 import type { ChartPayload } from '@/types/chart';
 import type { SpendingStats } from '@/types/insights';
 import type { ExpenseRecord } from '@/types/expense';
-
-function startOfPreviousMonth(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth() - 1, 1);
-}
-
-function endOfPreviousMonth(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), 0, 23, 59, 59, 999);
-}
-
-function monthLabel(d: Date): string {
-  return d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-}
 
 export async function getMonthlySpendingStats(
   userId: string,
@@ -48,7 +47,7 @@ export async function getMonthlySpendingStats(
 
   return {
     person: displayName,
-    periodLabel: monthLabel(reference),
+    periodLabel: formatMonth(reference),
     totalSpent,
     byCategory,
     expenseCount: monthExpenses.filter(
@@ -66,9 +65,7 @@ function sumUserShareFromRecords(
 ): number {
   let sum = 0;
   for (const exp of expenses) {
-    const d = new Date(exp.expenseDate);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    if (key !== dayKey) continue;
+    if (calendarDayKey(new Date(exp.expenseDate)) !== dayKey) continue;
     sum += getPersonalSpendAmount(exp, person);
   }
   return Math.round(sum * 100) / 100;
@@ -80,24 +77,24 @@ export async function getDailySpendingSeries(
   days = 14,
   reference: Date = new Date(),
 ): Promise<ChartPayload['daily']> {
-  const end = new Date(reference);
-  end.setHours(23, 59, 59, 999);
-  const start = new Date(reference);
-  start.setDate(start.getDate() - (days - 1));
-  start.setHours(0, 0, 0, 0);
+  const end = endOfDay(reference);
+  const start = addDays(startOfDay(reference), -(days - 1));
 
   const excluded = await getExcludedFromOverallSpend(userId);
   const expenses = filterForOverallSpend(
-    await listExpenses(userId, { from: start, to: end, limit: 120 }),
+    await listExpenses(userId, { from: start, to: end, limit: 0 }),
     excluded,
   );
   const points: ChartPayload['daily'] = [];
 
   for (let i = 0; i < days; i++) {
-    const d = new Date(start);
-    d.setDate(start.getDate() + i);
-    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const label = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    const d = addDays(start, i);
+    const date = calendarDayKey(d);
+    const label = d.toLocaleDateString('en-IN', {
+      timeZone: APP_TIME_ZONE,
+      day: 'numeric',
+      month: 'short',
+    });
     points.push({
       date,
       label,

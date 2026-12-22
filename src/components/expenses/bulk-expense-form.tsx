@@ -10,7 +10,7 @@ import { SegmentTabs } from '@/components/ui/segment-tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
 import { getCategoryLabel } from '@/lib/categories';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatDate } from '@/lib/format';
 import type {
   BulkImportAgentItem,
   BulkImportAgentResult,
@@ -56,7 +56,7 @@ export function BulkExpenseForm() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const items = agentResult?.items ?? [];
+  const items = useMemo(() => agentResult?.items ?? [], [agentResult]);
 
   const selectedItems = useMemo(
     () => items.filter((item) => selected.has(item.index)),
@@ -402,11 +402,7 @@ function AgentItemRow({
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {new Date(item.preview.expenseDate).toLocaleDateString('en-IN', {
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric',
-              })}
+              {formatDate(item.preview.expenseDate)}
               {' · '}
               {getCategoryLabel(item.preview.category)}
             </p>

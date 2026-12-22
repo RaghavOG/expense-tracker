@@ -1,3 +1,5 @@
+import { APP_TIME_ZONE, calendarDayKey, startOfDay } from '@/lib/expense-dates';
+
 /** Always display amounts in Indian Rupees (₹), never USD. */
 export function formatCurrency(amount: number): string {
   const formatted = new Intl.NumberFormat('en-IN', {
@@ -10,13 +12,14 @@ export function formatCurrency(amount: number): string {
 
 export function formatDate(date: Date | string): string {
   const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString('en-IN', { timeZone: APP_TIME_ZONE, day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** e.g. "Monday, 31 May 2026" */
 export function formatDayAndDate(date: Date | string): string {
   const d = typeof date === 'string' ? new Date(date) : date;
   return d.toLocaleDateString('en-IN', {
+    timeZone: APP_TIME_ZONE,
     weekday: 'long',
     day: 'numeric',
     month: 'short',
@@ -28,6 +31,7 @@ export function formatDayAndDate(date: Date | string): string {
 export function formatDayAndDateShort(date: Date | string): string {
   const d = typeof date === 'string' ? new Date(date) : date;
   return d.toLocaleDateString('en-IN', {
+    timeZone: APP_TIME_ZONE,
     weekday: 'long',
     day: 'numeric',
     month: 'short',
@@ -39,9 +43,9 @@ export function formatGroupDateHeader(date: Date | string, reference: Date = new
   const d = typeof date === 'string' ? new Date(date) : date;
   const dayLabel = formatDayAndDateShort(d);
 
-  const today = new Date(reference.getFullYear(), reference.getMonth(), reference.getDate());
-  const target = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const diffDays = Math.round((today.getTime() - target.getTime()) / 86400000);
+  const diffDays = Math.round(
+    (startOfDay(reference).getTime() - startOfDay(d).getTime()) / 86400000,
+  );
 
   if (diffDays === 0) return `Today · ${dayLabel}`;
   if (diffDays === 1) return `Yesterday · ${dayLabel}`;
@@ -57,13 +61,22 @@ export function formatExpenseWhen(date: Date | string): string {
 /** Added timestamp with day */
 export function formatAddedWhen(date: Date | string): string {
   const d = typeof date === 'string' ? new Date(date) : date;
-  const now = new Date();
-  const sameDay =
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate();
+  const sameDay = calendarDayKey(d) === calendarDayKey(new Date());
 
-  const time = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  const time = d.toLocaleTimeString('en-IN', {
+    timeZone: APP_TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+  });
   if (sameDay) return `Added today (${time}) · ${formatDayAndDateShort(d)}`;
   return `Added ${formatDayAndDateShort(d)} · ${time}`;
+}
+
+/** e.g. "December 2026" */
+export function formatMonth(date: Date): string {
+  return date.toLocaleDateString('en-IN', {
+    timeZone: APP_TIME_ZONE,
+    month: 'long',
+    year: 'numeric',
+  });
 }

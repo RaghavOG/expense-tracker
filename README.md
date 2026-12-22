@@ -1,12 +1,23 @@
 # Expense Tracker
 
-Personal and shared expense tracking with AI-assisted entry, split resolution, balances, budgets, and charts.
+Personal and shared expense tracking with one-line and voice entry, splits, balances, budgets, and charts.
+
+Live: https://exptracker.raghavsingla.tech
+
+## Adding an expense
+
+- **Type** `dinner 900 split with Sam yesterday` and press Enter
+- **Speak** with the mic (English or Hindi). Uses the browser's own speech recognition, so no API key; works in Chrome, Edge and Safari
+- **Tap** a repeat such as `Chai ₹20`, or a shop and then an amount
+- Press `N` on any page to open the add box. Every save can be undone
+
+Sentences are read locally by `src/lib/quick-parse.ts`; OpenAI is only an optional fallback.
 
 ## Requirements
 
 - Node.js 18+
 - MongoDB (local or Atlas)
-- OpenAI API key (for AI parse & insights)
+- OpenAI API key (optional, for AI parse, bulk import & insights)
 
 ## Setup
 
@@ -56,7 +67,25 @@ Each user only sees their own expenses and budgets.
 - **Insights** — AI summary from real stats (dashboard)
 - **Search & export** — filter list, download CSV
 - **Edit / delete** expenses
-- **Settings** — your display name (cookie + localStorage)
+- **Settings** — display name, UPI/QR, linked people (email + invite)
+- **Expense email** — manually email split participants with amount + UPI pay link/QR (never auto-sent)
+
+## CI / CD
+
+GitHub Actions:
+
+- **CI** (`.github/workflows/ci.yml`) — lint, type-check, test, build on push/PR to `main`
+- **CD** (`.github/workflows/deploy.yml`) — Vercel production deploy on push to `main` when secrets are set
+
+Add these GitHub repo secrets for deploy (create a Vercel project first):
+
+| Secret | Where to get it |
+|--------|-----------------|
+| `VERCEL_TOKEN` | Vercel → Account Settings → Tokens |
+| `VERCEL_ORG_ID` | `.vercel/project.json` after `vercel link`, or team settings |
+| `VERCEL_PROJECT_ID` | same |
+
+App runtime env (`MONGODB_URI`, `AUTH_SECRET`, `OPENAI_API_KEY`, Gmail, etc.) belongs in the **Vercel project** environment, not GitHub.
 
 ## API
 
@@ -64,12 +93,15 @@ Each user only sees their own expenses and budgets.
 |-------|---------|
 | `/api/expenses` | GET, POST |
 | `/api/expenses/[id]` | GET, PATCH, DELETE |
+| `/api/expenses/[id]/notify` | POST (opt-in email share) |
 | `/api/expenses/export` | GET (CSV) |
 | `/api/parse` | POST |
 | `/api/balances` | GET |
 | `/api/budgets` | GET, POST, DELETE |
 | `/api/charts` | GET |
 | `/api/insights` | GET |
+| `/api/contacts` | GET, POST, PATCH, DELETE |
+| `/api/contacts/invite` | POST |
 | `/api/health` | GET |
 | `/api/settings` | POST |
 

@@ -1,11 +1,14 @@
-export const dynamic = 'force-dynamic';
-
+import type { Metadata } from 'next';
 import { SpendingGraphs } from '@/components/charts/spending-graphs';
 import { PageHeader } from '@/components/layout/page-header';
 import { getSessionUser } from '@/lib/auth/server-session';
 import { connectDB } from '@/server/db';
 import { getChartPayload } from '@/server/services/spending.service';
 import type { ChartPayload } from '@/types/chart';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = { title: 'Charts' };
 
 const emptyChartData: ChartPayload = {
   periodLabel: '',
@@ -30,7 +33,7 @@ export default async function ChartsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Charts" description="Category and daily spending breakdown." />
+      <PageHeader title="Charts" description="Your own share of spending, day by day and by category." />
       <SpendingGraphs initialData={initialData} />
     </div>
   );

@@ -1,318 +1,189 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
+import { CategorySelect } from '@/components/expenses/category-select';
+import { buildPersonOptions, PersonSelect } from '@/components/expenses/person-select';
+import { useQuickAdd } from '@/components/quick-add/quick-add-provider';
 import { Button } from '@/components/ui/button';
-import { useToast } from '@/components/ui/toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { CategorySelect } from '@/components/expenses/category-select';
 import { SegmentTabs } from '@/components/ui/segment-tabs';
-import { buildPersonOptions, PersonSelect } from '@/components/expenses/person-select';
-import { DEFAULT_USER, type ExpenseCategory } from '@/lib/constants';
-import { resolvePersonLabel } from '@/lib/person-match';
-import type { ContactRecord, PersonOption } from '@/types/contact';
-import { normalizeCategory } from '@/lib/categories';
-import type { ExpenseRaw, ExpenseRecord, ExpenseResolved } from '@/types/expense';
-
-type SplitRow = { person: string; amount: string };
+import { useToast } from '@/components/ui/toast';
+import { normalizeCategory, type ExpenseCategory } from '@/lib/categories';
+import { calendarDayKey, dateFromDayKey } from '@/lib/expense-dates';
+import { emitExpensesChanged } from '@/lib/expense-events';
+import { formatCurrency } from '@/lib/format';
+import type { ExpenseRaw, ExpenseRecord } from '@/types/expense';
 
 type ApiResponse<T> = { success: true; data: T } | { success: false; error: string };
+type SplitRow = { person: string; amount: string };
+type SplitType = 'equal' | 'custom';
 
 type ExpenseFormProps = {
-  mode?: 'manual' | 'ai';
-  expenseId?: string;
-  initialRecord?: ExpenseRecord;
-  defaultDisplayName?: string;
+  selfName: string;
+  /** Present when editing. */
+  record?: ExpenseRecord;
 };
 
-export function ExpenseForm({
-  mode = 'manual',
-  expenseId,
-  initialRecord,
-  defaultDisplayName,
-}: ExpenseFormProps) {
+/** Equal shares may differ by a paisa because of rounding. */
+function isEqualSplit(record: ExpenseRecord): boolean {
+  const paise = record.splits.map((s) => Math.round(s.amount * 100));
+  return Math.max(...paise) - Math.min(...paise) <= 1;
+}
+
+/** Every field on one screen; used for the detailed add and for editing. */
+export function ExpenseForm({ selfName, record }: ExpenseFormProps) {
   const router = useRouter();
   const { show } = useToast();
-  const isEdit = Boolean(expenseId);
-  const [totalAmount, setTotalAmount] = useState('');
-  const [category, setCategory] = useState<ExpenseCategory>('offline_food');
-  const [paidBy, setPaidBy] = useState(DEFAULT_USER);
-  const [note, setNote] = useState('');
-  const [splitType, setSplitType] = useState<'equal' | 'custom'>('equal');
-  const [participants, setParticipants] = useState<SplitRow[]>([
-    { person: DEFAULT_USER, amount: '' },
-  ]);
-  const [aiText, setAiText] = useState('');
-  const [preview, setPreview] = useState<ExpenseResolved | null>(null);
-  const [rawDraft, setRawDraft] = useState<ExpenseRaw | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [expenseDate, setExpenseDate] = useState(() =>
-    new Date().toISOString().slice(0, 10),
+  const { data } = useQuickAdd();
+
+  const [amount, setAmount] = useState(record ? String(record.totalAmount) : '');
+  const [note, setNote] = useState(record?.note ?? '');
+  const [category, setCategory] = useState<ExpenseCategory>(
+    normalizeCategory(record?.category ?? 'misc'),
   );
-  const [selfName, setSelfName] = useState(defaultDisplayName ?? '');
-  const [contacts, setContacts] = useState<ContactRecord[]>([]);
-  const [people, setPeople] = useState<PersonOption[]>([]);
+  const [dateKey, setDateKey] = useState(() =>
+    calendarDayKey(record ? new Date(record.expenseDate) : new Date()),
+  );
+  const [paidBy, setPaidBy] = useState(record?.paidBy ?? selfName);
+  const [splitType, setSplitType] = useState<SplitType>(
+    record && !isEqualSplit(record) ? 'custom' : 'equal',
+  );
+  const [rows, setRows] = useState<SplitRow[]>(
+    record?.splits.map((s) => ({ person: s.person, amount: String(s.amount) })) ?? [
+      { person: selfName, amount: '' },
+    ],
+  );
+  const [newPerson, setNewPerson] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    void fetch('/api/contacts')
-      .then((r) => r.json())
-      .then(
-        (json: ApiResponse<{ contacts: ContactRecord[]; selfName: string }>) => {
-          if (!json.success) return;
-          setContacts(json.data.contacts);
-          setSelfName((prev) => prev || json.data.selfName);
-        },
-      )
-      .catch(() => undefined);
-  }, []);
+  const people = useMemo(
+    () =>
+      buildPersonOptions(
+        selfName,
+        data.contacts.map((name) => ({ name })),
+        [paidBy, ...rows.map((r) => r.person)],
+      ),
+    [selfName, data.contacts, paidBy, rows],
+  );
+  const inSplit = (name: string) =>
+    rows.some((r) => r.person.toLowerCase() === name.toLowerCase());
 
-  useEffect(() => {
-    const extra = [
-      paidBy,
-      ...participants.map((p) => p.person),
-      initialRecord?.paidBy,
-      ...(initialRecord?.splits.map((s) => s.person) ?? []),
-    ].filter(Boolean) as string[];
-    setPeople(buildPersonOptions(selfName || defaultDisplayName || DEFAULT_USER, contacts, extra));
-  }, [selfName, defaultDisplayName, contacts, paidBy, participants, initialRecord]);
+  const total = Number(amount) || 0;
+  const assigned = rows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+  const unassigned = Math.round((total - assigned) * 100) / 100;
+  const isCustom = splitType === 'custom' && rows.length > 1;
 
-  useEffect(() => {
-    if (isEdit || defaultDisplayName) return;
-    void fetch('/api/auth/me')
-      .then((r) => r.json())
-      .then((json: ApiResponse<{ user: { displayName: string } }>) => {
-        if (json.success) {
-          const name = json.data.user.displayName;
-          setSelfName(name);
-          setPaidBy(name);
-          setParticipants([{ person: name, amount: '' }]);
-        }
-      })
-      .catch(() => undefined);
-  }, [isEdit, defaultDisplayName]);
-
-  useEffect(() => {
-    if (defaultDisplayName && !initialRecord) {
-      setPaidBy(defaultDisplayName);
-      setParticipants([{ person: defaultDisplayName, amount: '' }]);
-    }
-  }, [defaultDisplayName, initialRecord]);
-
-  useEffect(() => {
-    if (!initialRecord) return;
-    setTotalAmount(String(initialRecord.totalAmount));
-    setCategory(normalizeCategory(initialRecord.category));
-    setPaidBy(initialRecord.paidBy);
-    setNote(initialRecord.note ?? '');
-    setExpenseDate(new Date(initialRecord.expenseDate).toISOString().slice(0, 10));
-    setParticipants(
-      initialRecord.splits.map((s) => ({
-        person: s.person,
-        amount: String(s.amount),
-      })),
-    );
-    setSplitType('custom');
-  }, [initialRecord]);
-
-  function updateParticipant(index: number, field: keyof SplitRow, value: string) {
-    setParticipants((rows) => rows.map((r, i) => (i === index ? { ...r, [field]: value } : r)));
+  function addPerson(name: string) {
+    const trimmed = name.trim();
+    if (!trimmed || inSplit(trimmed)) return;
+    setRows((prev) => [...prev, { person: trimmed, amount: '' }]);
+    setNewPerson('');
   }
 
-  function addParticipant() {
-    const used = new Set(participants.map((p) => p.person.trim().toLowerCase()));
-    const next = people.find((p) => !used.has(p.name.toLowerCase()));
-    setParticipants((rows) => [...rows, { person: next?.name ?? '', amount: '' }]);
-  }
-
-  function removeParticipant(index: number) {
-    setParticipants((rows) => rows.filter((_, i) => i !== index));
-  }
-
-  function buildRaw(): ExpenseRaw {
-    const total = parseFloat(totalAmount);
-    if (!Number.isFinite(total) || total <= 0) {
-      throw new Error('Enter a valid amount');
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (total <= 0) {
+      show('Enter an amount', 'error');
+      return;
+    }
+    if (isCustom && unassigned !== 0) {
+      show(
+        unassigned > 0
+          ? `${formatCurrency(unassigned)} isn’t assigned to anyone yet`
+          : `Shares are ${formatCurrency(-unassigned)} more than the total`,
+        'error',
+      );
+      return;
     }
 
-    const self = (selfName || defaultDisplayName || '').trim();
-    const label = (name: string) => resolvePersonLabel(name, self || DEFAULT_USER);
-
-    const people = participants.map((p) => label(p.person)).filter(Boolean);
-    if (people.length === 0) {
-      throw new Error('Add at least one participant');
-    }
-
-    const splits =
-      splitType === 'equal'
-        ? people.map((person) => ({ person, amount: null }))
-        : people.map((person) => {
-            const row = participants.find(
-              (p) => label(p.person) === person || p.person.trim() === person,
-            );
-            const amt = row?.amount ? parseFloat(row.amount) : NaN;
-            return { person, amount: Number.isFinite(amt) ? amt : null };
-          });
-
-    return {
+    const body: ExpenseRaw = {
       totalAmount: total,
       category,
-      paidBy: label(paidBy.trim() || DEFAULT_USER),
-      splits,
+      paidBy,
+      splits: rows.map((r) => ({
+        person: r.person,
+        amount: isCustom ? Number(r.amount) || 0 : null,
+      })),
       note: note.trim() || undefined,
-      expenseDate: new Date(`${expenseDate}T12:00:00`),
+      expenseDate: dateFromDayKey(dateKey),
     };
-  }
 
-  async function handleParse() {
-    setError(null);
-    setPreview(null);
-    setRawDraft(null);
-    setLoading(true);
+    setSaving(true);
     try {
-      const res = await fetch('/api/parse', {
-        method: 'POST',
+      const res = await fetch(record ? `/api/expenses/${record.id}` : '/api/expenses', {
+        method: record ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: aiText, defaultPayer: paidBy }),
+        body: JSON.stringify(body),
       });
-      const json = (await res.json()) as ApiResponse<{ raw: ExpenseRaw; preview: ExpenseResolved }>;
-      if (!json.success) {
-        throw new Error(json.error);
-      }
-      setRawDraft(json.data.raw);
-      setPreview(json.data.preview);
-      setTotalAmount(String(json.data.preview.totalAmount));
-      setCategory(normalizeCategory(json.data.preview.category));
-      setPaidBy(json.data.preview.paidBy);
-      setNote(json.data.preview.note ?? '');
-      setParticipants(
-        json.data.preview.splits.map((s) => ({
-          person: s.person,
-          amount: String(s.amount),
-        })),
-      );
-      setSplitType('custom');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Parse failed');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleSave() {
-    setError(null);
-    setLoading(true);
-    try {
-      const raw = rawDraft ?? buildRaw();
-      const url = isEdit ? `/api/expenses/${expenseId}` : '/api/expenses';
-      const method = isEdit ? 'PATCH' : 'POST';
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(raw),
-      });
-      const json = (await res.json()) as ApiResponse<unknown>;
-      if (!json.success) {
-        throw new Error(json.error);
-      }
-      setPreview(null);
-      setRawDraft(null);
-      show(isEdit ? 'Expense updated' : 'Expense saved', 'success');
-      router.push('/expenses');
+      const json = (await res.json()) as ApiResponse<ExpenseRecord>;
+      if (!json.success) throw new Error(json.error);
+      show(record ? 'Expense updated' : `${formatCurrency(total)} saved`, 'success');
+      emitExpensesChanged();
+      router.push(record ? '/expenses' : '/');
       router.refresh();
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Save failed';
-      setError(msg);
-      show(msg, 'error');
-    } finally {
-      setLoading(false);
+    } catch (err) {
+      show(err instanceof Error ? err.message : 'Save failed', 'error');
+      setSaving(false);
     }
   }
 
   return (
-    <div className="space-y-4">
-      {mode === 'ai' && !isEdit && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Natural language</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Textarea
-              placeholder='e.g. "Paid 300 for dinner, 80 Sam, rest mine"'
-              value={aiText}
-              onChange={(e) => setAiText(e.target.value)}
-            />
-            <Button type="button" variant="secondary" onClick={handleParse} disabled={loading || !aiText.trim()}>
-              {loading ? 'Parsing…' : 'Preview'}
-            </Button>
-          </CardContent>
-        </Card>
-      )}
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <div className="space-y-2">
+        <Label htmlFor="amount">Amount</Label>
+        <div className="flex items-center gap-2 border-b-2 border-border pb-1 focus-within:border-primary">
+          <span className="text-4xl font-bold text-muted-foreground">₹</span>
+          <input
+            id="amount"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.01"
+            placeholder="0"
+            autoFocus={!record}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className="w-full min-w-0 bg-transparent text-5xl font-extrabold tabular-nums tracking-tight outline-none placeholder:text-muted-foreground/40"
+          />
+        </div>
+      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            {isEdit ? 'Edit expense' : preview ? 'Confirm expense' : 'Expense details'}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-2">
-            <Label htmlFor="amount">Amount</Label>
-            <Input
-              id="amount"
-              type="number"
-              min="0"
-              step="0.01"
-              value={totalAmount}
-              onChange={(e) => {
-                setTotalAmount(e.target.value);
-                setRawDraft(null);
-                setPreview(null);
-              }}
-            />
-          </div>
+      <div className="space-y-2">
+        <Label htmlFor="note">What for?</Label>
+        <Input
+          id="note"
+          placeholder="Dinner at Bistro"
+          maxLength={500}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
 
-          <div className="grid gap-2">
-            <Label htmlFor="category">Category</Label>
-            <CategorySelect id="category" value={category} onChange={setCategory} />
-          </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="category">Category</Label>
+          <CategorySelect id="category" value={category} onChange={setCategory} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="expenseDate">Date</Label>
+          <Input
+            id="expenseDate"
+            type="date"
+            required
+            value={dateKey}
+            onChange={(e) => setDateKey(e.target.value)}
+          />
+        </div>
+      </div>
 
-          <div className="grid gap-2">
-            <Label htmlFor="paidBy">Paid by</Label>
-            <PersonSelect
-              id="paidBy"
-              value={paidBy}
-              onChange={setPaidBy}
-              people={people}
-              placeholder="Who paid?"
-            />
-            {people.length <= 1 && (
-              <p className="text-xs text-muted-foreground">
-                Add people in Settings → Linked people
-              </p>
-            )}
-          </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="expenseDate">Date</Label>
-            <Input
-              id="expenseDate"
-              type="date"
-              value={expenseDate}
-              onChange={(e) => setExpenseDate(e.target.value)}
-            />
-          </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="note">Note</Label>
-            <Input id="note" value={note} onChange={(e) => setNote(e.target.value)} />
-          </div>
-
-          <div className="space-y-2">
-            <Label>Split</Label>
+      <fieldset className="space-y-4 rounded-2xl border border-border/70 bg-card p-4">
+        <legend className="sr-only">Who shared it</legend>
+        <div className="flex items-center justify-between gap-3">
+          <p className="font-semibold">Shared by</p>
+          {rows.length > 1 && (
             <SegmentTabs
               options={[
                 { value: 'equal', label: 'Equal' },
@@ -320,60 +191,110 @@ export function ExpenseForm({
               ]}
               value={splitType}
               onChange={setSplitType}
+              className="w-48"
             />
-          </div>
-
-          <div className="space-y-2">
-            {participants.map((row, index) => (
-              <div key={index} className="flex gap-2">
-                <PersonSelect
-                  value={row.person}
-                  onChange={(name) => updateParticipant(index, 'person', name)}
-                  people={people}
-                  placeholder="Select person"
-                />
-                {splitType === 'custom' && (
-                  <Input
-                    type="number"
-                    placeholder="Amt"
-                    className="w-24"
-                    value={row.amount}
-                    onChange={(e) => updateParticipant(index, 'amount', e.target.value)}
-                  />
-                )}
-                {participants.length > 1 && (
-                  <Button type="button" variant="ghost" size="icon" onClick={() => removeParticipant(index)}>
-                    ×
-                  </Button>
-                )}
-              </div>
-            ))}
-            <Button type="button" variant="outline" size="sm" onClick={addParticipant}>
-              Add person
-            </Button>
-          </div>
-
-          {preview && (
-            <div className="rounded-md border bg-muted/40 p-3 text-sm">
-              <p className="font-medium mb-1">Resolved splits</p>
-              <ul className="space-y-1">
-                {preview.splits.map((s) => (
-                  <li key={s.person} className="flex justify-between">
-                    <span>{s.person}</span>
-                    <span>₹{s.amount.toFixed(2)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
           )}
+        </div>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+        <ul className="space-y-2">
+          {rows.map((row, i) => (
+            <li key={row.person} className="flex min-h-11 items-center gap-2">
+              <span className="min-w-0 flex-1 truncate font-medium">
+                {row.person}
+                {row.person === selfName && ' (you)'}
+              </span>
+              {isCustom ? (
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  aria-label={`${row.person}’s share`}
+                  placeholder="0"
+                  value={row.amount}
+                  onChange={(e) =>
+                    setRows((prev) =>
+                      prev.map((r, j) => (j === i ? { ...r, amount: e.target.value } : r)),
+                    )
+                  }
+                  className="w-28 text-right tabular-nums"
+                />
+              ) : (
+                <span className="tabular-nums text-muted-foreground">
+                  {formatCurrency(Math.round((total / rows.length) * 100) / 100)}
+                </span>
+              )}
+              {rows.length > 1 && (
+                <button
+                  type="button"
+                  aria-label={`Remove ${row.person}`}
+                  onClick={() => setRows((prev) => prev.filter((_, j) => j !== i))}
+                  className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
 
-          <Button type="button" className="w-full" onClick={handleSave} disabled={loading}>
-            {loading ? 'Saving…' : isEdit ? 'Update expense' : preview ? 'Confirm & save' : 'Save expense'}
+        {isCustom && unassigned !== 0 && (
+          <p className="text-sm font-medium text-expense">
+            {unassigned > 0
+              ? `${formatCurrency(unassigned)} left to assign`
+              : `${formatCurrency(-unassigned)} over the total`}
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          {people
+            .filter((p) => !inSplit(p.name))
+            .map((p) => (
+              <button
+                key={p.name}
+                type="button"
+                onClick={() => addPerson(p.name)}
+                className="h-10 rounded-full border border-border px-4 text-sm font-semibold hover:border-primary/50"
+              >
+                + {p.name}
+              </button>
+            ))}
+        </div>
+        <div className="flex gap-2">
+          <Input
+            aria-label="Add someone new"
+            placeholder="Add someone new"
+            maxLength={64}
+            value={newPerson}
+            onChange={(e) => setNewPerson(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              e.preventDefault();
+              addPerson(newPerson);
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11"
+            disabled={!newPerson.trim()}
+            onClick={() => addPerson(newPerson)}
+          >
+            Add
           </Button>
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+
+        {people.length > 1 && (
+          <div className="space-y-2 border-t border-border pt-4">
+            <Label htmlFor="paidBy">Paid by</Label>
+            <PersonSelect id="paidBy" value={paidBy} onChange={setPaidBy} people={people} />
+          </div>
+        )}
+      </fieldset>
+
+      <Button type="submit" size="lg" className="w-full" disabled={saving}>
+        {saving ? 'Saving…' : record ? 'Save changes' : 'Save expense'}
+      </Button>
+    </form>
   );
 }

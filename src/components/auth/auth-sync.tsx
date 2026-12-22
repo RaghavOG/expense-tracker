@@ -29,7 +29,7 @@ export function AuthSync() {
           dispatch(clearUser());
         }
       } catch {
-        dispatch(clearUser());
+        // Offline or a flaky network is not a logout: the cookie is still valid.
       }
     }
 

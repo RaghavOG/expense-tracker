@@ -1,22 +1,52 @@
-/** Start/end of calendar day in local timezone. */
+/**
+ * Calendar maths in India time (IST, UTC+05:30, no daylight saving).
+ *
+ * The app is ₹-only and its server runs in UTC, so the machine's local timezone must never
+ * decide which day or month an expense belongs to: 01:00 IST is still "yesterday" in UTC.
+ */
+export const APP_TIME_ZONE = 'Asia/Kolkata';
+
+const IST_OFFSET_MS = 330 * 60 * 1000;
+const DAY_MS = 86_400_000;
+
+/** Date whose UTC fields read as the IST wall clock. */
+function toIstFields(d: Date): Date {
+  return new Date(d.getTime() + IST_OFFSET_MS);
+}
+
+function istMidnight(year: number, month: number, day: number): Date {
+  return new Date(Date.UTC(year, month, day) - IST_OFFSET_MS);
+}
+
 export function startOfDay(d: Date): Date {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
+  const x = toIstFields(d);
+  return istMidnight(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate());
 }
 
 export function endOfDay(d: Date): Date {
-  const x = new Date(d);
-  x.setHours(23, 59, 59, 999);
-  return x;
+  return new Date(startOfDay(d).getTime() + DAY_MS - 1);
+}
+
+export function addDays(d: Date, days: number): Date {
+  return new Date(d.getTime() + days * DAY_MS);
 }
 
 export function startOfMonth(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), 1);
+  const x = toIstFields(d);
+  return istMidnight(x.getUTCFullYear(), x.getUTCMonth(), 1);
 }
 
 export function endOfMonth(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
+  const x = toIstFields(d);
+  return new Date(istMidnight(x.getUTCFullYear(), x.getUTCMonth() + 1, 1).getTime() - 1);
+}
+
+export function startOfPreviousMonth(d: Date): Date {
+  return startOfMonth(new Date(startOfMonth(d).getTime() - 1));
+}
+
+export function endOfPreviousMonth(d: Date): Date {
+  return new Date(startOfMonth(d).getTime() - 1);
 }
 
 export function isDateInRange(date: Date, from?: Date, to?: Date): boolean {
@@ -40,8 +70,12 @@ export function mongoEffectiveDateRange(from?: Date, to?: Date): Record<string, 
   };
 }
 
-/** Calendar day key for grouping (local timezone). */
+/** YYYY-MM-DD in India time — for grouping and <input type="date">. */
 export function calendarDayKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  return toIstFields(date).toISOString().slice(0, 10);
 }
 
+/** Midday IST on a YYYY-MM-DD day, so the calendar day survives small timezone shifts. */
+export function dateFromDayKey(key: string): Date {
+  return new Date(`${key}T12:00:00+05:30`);
+}

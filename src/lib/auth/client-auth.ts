@@ -4,6 +4,8 @@ export type ApiUser = {
   id: string;
   email: string;
   displayName: string;
+  upiId?: string;
+  upiQrDataUrl?: string;
 };
 
 export function toSessionUser(user: ApiUser): SessionUser {

@@ -1,3 +1,4 @@
+import { isValidObjectId } from 'mongoose';
 import { connectDB } from '@/server/db';
 import { Budget, type IBudget } from '@/server/models/budget.model';
 import type { BudgetRecord } from '@/types/budget';
@@ -42,6 +43,7 @@ export async function upsertBudget(
 
 export async function deleteBudget(userId: string, id: string): Promise<boolean> {
   await connectDB();
+  if (!isValidObjectId(id)) return false;
   const result = await Budget.deleteOne({ _id: id, userId });
   return result.deletedCount > 0;
 }

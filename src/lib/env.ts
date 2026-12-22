@@ -1,3 +1,5 @@
+import { SITE_URL } from '@/lib/site';
+
 function stripQuotes(value: string): string {
   const t = value.trim();
   if (
@@ -25,11 +27,13 @@ export function getMongoUri(): string | undefined {
 }
 
 export function getAuthSecret(): string {
-  return (
-    readEnv('AUTH_SECRET') ??
-    readEnv('NEXTAUTH_SECRET') ??
-    'dev-only-change-auth-secret-in-env'
-  );
+  const secret = readEnv('AUTH_SECRET') ?? readEnv('NEXTAUTH_SECRET');
+  if (secret) return secret;
+  // The fallback is public in the repo: with it, anyone could forge a session.
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('AUTH_SECRET is not set');
+  }
+  return 'dev-only-change-auth-secret-in-env';
 }
 
 export function getAuthEmail(): string {
@@ -57,11 +61,19 @@ export function getGmailFrom(): string | undefined {
   return readEnv('GMAIL_FROM');
 }
 
+/** Base for links in emails. */
 export function getAppBaseUrl(): string {
+  // Production always uses the public domain, whatever an old env var still says.
+  if (process.env.VERCEL_ENV === 'production') return SITE_URL;
   const url = readEnv('NEXT_PUBLIC_APP_URL') ?? readEnv('APP_URL') ?? 'http://localhost:3000';
   return url.replace(/\/$/, '');
 }
 
-export function isPasswordResetEmailConfigured(): boolean {
+export function isEmailConfigured(): boolean {
   return Boolean(getGmailMailId() && getGmailAppPassword());
+}
+
+/** @deprecated Prefer isEmailConfigured */
+export function isPasswordResetEmailConfigured(): boolean {
+  return isEmailConfigured();
 }

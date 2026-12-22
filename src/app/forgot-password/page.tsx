@@ -44,10 +44,7 @@ export default function ForgotPasswordPage() {
     <div className="flex min-h-[70dvh] flex-col justify-center -mx-4 px-4">
       <div className="mx-auto w-full max-w-sm space-y-8">
         <div className="space-y-2 text-center">
-          <p className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
-            Expense tracker
-          </p>
-          <h1 className="font-display text-3xl tracking-tight text-foreground">Forgot password</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight">Forgot your password?</h1>
           <p className="text-sm text-muted-foreground">
             We&apos;ll email you a link to reset your password.
           </p>

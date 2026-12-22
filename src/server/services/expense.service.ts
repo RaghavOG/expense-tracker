@@ -141,6 +141,7 @@ export type ListExpensesOptions = {
   from?: Date;
   to?: Date;
   search?: string;
+  /** Default 200. Pass 0 for no cap (totals must never be computed from a capped list). */
   limit?: number;
   sortBy?: 'added' | 'expenseDate';
 };
@@ -165,7 +166,6 @@ export async function listExpensesForMonth(
   const docs = await Expense.find(buildFilter(userId, { from, to }))
     .select(LIST_PROJECTION)
     .sort({ expenseDate: -1 })
-    .limit(300)
     .lean<LeanExpense[]>()
     .exec();
   return docs.map(toRecord);
@@ -181,7 +181,8 @@ export async function listExpenses(
   const limit = options.limit ?? 200;
   const docs = await Expense.find(buildFilter(userId, options))
     .select(LIST_PROJECTION)
-    .sort({ [sortField]: -1 })
+    // Expenses are stored at midday of their date, so same-day ties need the added time.
+    .sort({ [sortField]: -1, createdAt: -1 })
     .limit(limit)
     .lean<LeanExpense[]>()
     .exec();

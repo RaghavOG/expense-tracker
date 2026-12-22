@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -11,6 +12,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { CategorySpendSettingsPanel } from '@/components/settings/category-spend-settings';
 import { ContactsManager } from '@/components/settings/contacts-manager';
 import { MonthlyIncomeSettings } from '@/components/settings/monthly-income-settings';
+import { PaymentSettings } from '@/components/settings/payment-settings';
 import { QuickAddSettingsPanel } from '@/components/settings/quick-add-settings';
 import { ThemeSelect } from '@/components/theme/theme-select';
 import { useToast } from '@/components/ui/toast';
@@ -18,17 +20,26 @@ import { toSessionUser, type ApiUser } from '@/lib/auth/client-auth';
 import { setUser } from '@/store/auth-slice';
 import { useAppDispatch } from '@/store/hooks';
 
+type MeUser = ApiUser & {
+  userId?: string;
+  upiId?: string;
+  upiQrDataUrl?: string;
+};
+
 type MeResponse =
-  | { success: true; data: { user: ApiUser & { userId?: string } } }
+  | { success: true; data: { user: MeUser } }
   | { success: false; error: string };
 
 type OkResponse = { success: true; data: { changed?: boolean } } | { success: false; error: string };
 
 export default function SettingsPage() {
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const { show } = useToast();
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [upiId, setUpiId] = useState('');
+  const [upiQrDataUrl, setUpiQrDataUrl] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
@@ -43,6 +54,8 @@ export default function SettingsPage() {
         if (json.success) {
           setEmail(json.data.user.email);
           setDisplayName(json.data.user.displayName);
+          setUpiId(json.data.user.upiId ?? '');
+          setUpiQrDataUrl(json.data.user.upiQrDataUrl ?? '');
         } else {
           show(json.error, 'error');
         }
@@ -76,6 +89,7 @@ export default function SettingsPage() {
       );
       show('Profile updated', 'success');
       setDisplayName(json.data.user.displayName);
+      router.refresh();
     } catch (e) {
       show(e instanceof Error ? e.message : 'Update failed', 'error');
     } finally {
@@ -117,7 +131,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="mx-auto max-w-2xl space-y-5">
       <PageHeader title="Settings" description="Profile, budgets, security, and people." />
 
       <Card>
@@ -145,6 +159,15 @@ export default function SettingsPage() {
               {saving ? 'Saving…' : 'Save profile'}
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Payment (UPI)</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <PaymentSettings initialUpiId={upiId} initialQrDataUrl={upiQrDataUrl} />
         </CardContent>
       </Card>
 
@@ -202,7 +225,7 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card id="quick-add">
+      <Card id="quick-add" className="scroll-mt-20">
         <CardHeader>
           <CardTitle className="text-base">Quick add shortcuts</CardTitle>
         </CardHeader>
@@ -220,9 +243,9 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="people" className="scroll-mt-20">
         <CardHeader>
-          <CardTitle className="text-base">Linked people</CardTitle>
+          <CardTitle className="text-base">People you split with</CardTitle>
         </CardHeader>
         <CardContent>
           <ContactsManager />
@@ -241,14 +264,9 @@ export default function SettingsPage() {
       <Card>
         <CardContent className="p-4 text-sm text-muted-foreground space-y-2">
           <p>
-            <Link href="/budgets" className="text-primary underline">
-              Budgets
+            <Link href="/budgets" className="font-semibold text-primary">
+              Set budgets and spending limits
             </Link>
-          </p>
-          <p>
-            <a href="/api/health" className="text-primary underline" target="_blank" rel="noreferrer">
-              Health check
-            </a>
           </p>
         </CardContent>
       </Card>

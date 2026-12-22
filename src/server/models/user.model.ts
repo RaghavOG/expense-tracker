@@ -16,6 +16,10 @@ export interface IUser extends Document {
   }>;
   passwordResetTokenHash?: string;
   passwordResetExpires?: Date;
+  /** UPI VPA for payment requests (e.g. name@okaxis). */
+  upiId?: string;
+  /** Optional uploaded QR image as a data URL. */
+  upiQrDataUrl?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -39,6 +43,8 @@ const UserSchema = new Schema<IUser>(
     },
     passwordResetTokenHash: { type: String },
     passwordResetExpires: { type: Date },
+    upiId: { type: String, trim: true },
+    upiQrDataUrl: { type: String },
   },
   { timestamps: true },
 );

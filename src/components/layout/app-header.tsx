@@ -1,46 +1,29 @@
 'use client';
 
-import { LogOut } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { BarChart3, LogOut } from 'lucide-react';
+import Link from 'next/link';
+import { Logo } from '@/components/layout/logo';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
-import { useToast } from '@/components/ui/toast';
-import { clearUser } from '@/store/auth-slice';
-import { useAppDispatch } from '@/store/hooks';
-import { persistor } from '@/store/store';
+import { Button } from '@/components/ui/button';
+import { useLogout } from '@/hooks/use-logout';
 
-type AppHeaderProps = {
-  email: string;
-  displayName: string;
-};
-
-export function AppHeader({ email, displayName }: AppHeaderProps) {
-  const dispatch = useAppDispatch();
-  const { show } = useToast();
-
-  async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    dispatch(clearUser());
-    await persistor.purge();
-    show('Logged out', 'default');
-    window.location.href = '/login';
-  }
+/** Mobile top bar; the sidebar takes over from the lg breakpoint. */
+export function AppHeader() {
+  const logout = useLogout();
 
   return (
-    <header className="mb-4 flex items-center justify-between gap-3 border-b border-hairline pb-3">
-      <div className="min-w-0 flex-1">
-        <p className="text-base font-bold leading-tight truncate">{displayName}</p>
-        <p className="text-xs text-muted-foreground truncate mt-0.5">{email}</p>
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
+    <header className="flex items-center justify-between gap-3 py-3 lg:hidden">
+      <Link href="/">
+        <Logo />
+      </Link>
+      <div className="flex shrink-0 items-center">
+        <Button asChild variant="ghost" size="icon">
+          <Link href="/charts" aria-label="Charts">
+            <BarChart3 className="h-4 w-4" />
+          </Link>
+        </Button>
         <ThemeToggle />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={() => void handleLogout()}
-          aria-label="Log out"
-          className="text-muted-foreground"
-        >
+        <Button type="button" variant="ghost" size="icon" onClick={logout} aria-label="Log out">
           <LogOut className="h-4 w-4" />
         </Button>
       </div>

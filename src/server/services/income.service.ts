@@ -1,3 +1,4 @@
+import { isValidObjectId } from 'mongoose';
 import { normalizeIncomeSource } from '@/lib/income-sources';
 import { connectDB } from '@/server/db';
 import { Income, type IIncome } from '@/server/models/income.model';
@@ -73,6 +74,7 @@ export async function listIncome(
 
 export async function deleteIncome(userId: string, id: string): Promise<boolean> {
   await connectDB();
+  if (!isValidObjectId(id)) return false;
   const result = await Income.deleteOne({ _id: id, userId });
   return result.deletedCount > 0;
 }

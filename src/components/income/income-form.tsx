@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { calendarDayKey, dateFromDayKey } from '@/lib/expense-dates';
 import { useToast } from '@/components/ui/toast';
 import {
   INCOME_SOURCES,
@@ -21,7 +22,7 @@ export function IncomeForm() {
   const [amount, setAmount] = useState('');
   const [source, setSource] = useState<IncomeSource>('salary');
   const [note, setNote] = useState('');
-  const [receivedAt, setReceivedAt] = useState(() => new Date().toISOString().slice(0, 10));
+  const [receivedAt, setReceivedAt] = useState(() => calendarDayKey(new Date()));
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -41,7 +42,7 @@ export function IncomeForm() {
           amount: value,
           source,
           note: note.trim() || undefined,
-          receivedAt: new Date(`${receivedAt}T12:00:00`).toISOString(),
+          receivedAt: dateFromDayKey(receivedAt).toISOString(),
         }),
       });
       const json = (await res.json()) as ApiResponse<unknown>;
@@ -81,7 +82,7 @@ export function IncomeForm() {
             <Label htmlFor="incomeSource">Source</Label>
             <select
               id="incomeSource"
-              className="flex h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+              className="flex h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"
               value={source}
               onChange={(e) => setSource(e.target.value as IncomeSource)}
             >

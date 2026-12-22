@@ -17,8 +17,11 @@ export async function GET() {
     return jsonOk({
       user: {
         userId: user.id,
+        id: user.id,
         email: user.email,
         displayName: user.displayName,
+        upiId: user.upiId,
+        upiQrDataUrl: user.upiQrDataUrl,
       },
     });
   } catch (err) {

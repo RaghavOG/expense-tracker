@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
@@ -27,7 +27,6 @@ export default function RegisterPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
-    show('Creating account…', 'default');
 
     try {
       const res = await fetch('/api/auth/register', {
@@ -51,7 +50,7 @@ export default function RegisterPage() {
       show(`Welcome, ${json.data.user.displayName}!`, 'success');
       window.location.href = '/';
     } catch {
-      show('Network error — is the server running?', 'error');
+      show('Can’t connect. Check your internet and try again.', 'error');
     } finally {
       setLoading(false);
     }
@@ -61,23 +60,19 @@ export default function RegisterPage() {
     <div className="flex min-h-[70dvh] flex-col justify-center -mx-4 px-4">
       <div className="mx-auto w-full max-w-sm space-y-8">
         <div className="space-y-2 text-center">
-          <p className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
-            Get started
-          </p>
-          <h1 className="font-display text-3xl tracking-tight text-foreground">Create account</h1>
-          <p className="text-sm text-muted-foreground">Private expenses for each user</p>
+          <h1 className="text-3xl font-extrabold tracking-tight">Create your account</h1>
+          <p className="text-muted-foreground">Free. Your first expense is a few seconds away.</p>
         </div>
 
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base font-sans font-medium">Sign up</CardTitle>
-          </CardHeader>
-          <CardContent>
+          <CardContent className="pt-5">
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="displayName">Your name</Label>
                 <Input
                   id="displayName"
+                  autoComplete="name"
+                  maxLength={64}
                   placeholder="e.g. Alex"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}

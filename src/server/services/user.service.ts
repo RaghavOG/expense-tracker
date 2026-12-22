@@ -12,6 +12,9 @@ import { sanitizeExcludedCategories } from '@/lib/category-spend-settings';
 import { sendPasswordResetEmail } from '@/lib/email/send-password-reset';
 import { isPasswordResetEmailConfigured } from '@/lib/env';
 import { connectDB } from '@/server/db';
+import { Contact } from '@/server/models/contact.model';
+import { Expense } from '@/server/models/expense.model';
+import { Settlement } from '@/server/models/settlement.model';
 import { User, type IUser } from '@/server/models/user.model';
 import type { CategorySpendSetting } from '@/types/category-spend';
 
@@ -21,6 +24,8 @@ export type UserPublic = {
   id: string;
   email: string;
   displayName: string;
+  upiId?: string;
+  upiQrDataUrl?: string;
 };
 
 function toPublic(doc: IUser): UserPublic {
@@ -28,6 +33,8 @@ function toPublic(doc: IUser): UserPublic {
     id: doc._id.toString(),
     email: doc.email,
     displayName: doc.displayName,
+    upiId: doc.upiId || undefined,
+    upiQrDataUrl: doc.upiQrDataUrl || undefined,
   };
 }
 
@@ -79,16 +86,75 @@ export async function updateDisplayName(
   userId: string,
   displayName: string,
 ): Promise<UserPublic> {
+  return updateProfile(userId, { displayName });
+}
+
+export async function updateProfile(
+  userId: string,
+  input: {
+    displayName?: string;
+    upiId?: string | null;
+    upiQrDataUrl?: string | null;
+  },
+): Promise<UserPublic> {
   await connectDB();
-  const doc = await User.findByIdAndUpdate(
-    userId,
-    { displayName: displayName.trim() },
-    { new: true },
-  ).exec();
+  const doc = await User.findById(userId).exec();
   if (!doc) {
     throw new Error('User not found');
   }
+
+  if (input.displayName !== undefined) {
+    const next = input.displayName.trim();
+    if (!next) throw new Error('Display name is required');
+    if (next !== doc.displayName) {
+      await renameSelfInRecords(userId, doc.displayName, next);
+      doc.displayName = next;
+    }
+  }
+
+  if (input.upiId !== undefined) {
+    const next = input.upiId?.trim() ?? '';
+    if (next) {
+      doc.upiId = next;
+    } else {
+      doc.set('upiId', undefined);
+    }
+  }
+
+  if (input.upiQrDataUrl !== undefined) {
+    const next = input.upiQrDataUrl?.trim() ?? '';
+    if (next) {
+      doc.upiQrDataUrl = next;
+    } else {
+      doc.set('upiQrDataUrl', undefined);
+    }
+  }
+
+  await doc.save();
   return toPublic(doc);
+}
+
+/**
+ * Expenses and settlements store people by name, so a new display name has to be applied to
+ * them too. Otherwise the user's own past spending drops out of every total and balance.
+ */
+async function renameSelfInRecords(userId: string, from: string, to: string): Promise<void> {
+  if (from.toLowerCase() !== to.toLowerCase()) {
+    const contacts = await Contact.find({ userId }).select('name').lean().exec();
+    if (contacts.some((c) => c.name.trim().toLowerCase() === to.toLowerCase())) {
+      throw new Error('Someone in your people list already has this name');
+    }
+  }
+  await Promise.all([
+    Expense.updateMany({ userId, paidBy: from }, { $set: { paidBy: to } }).exec(),
+    Expense.updateMany(
+      { userId, 'splits.person': from },
+      { $set: { 'splits.$[self].person': to } },
+      { arrayFilters: [{ 'self.person': from }] },
+    ).exec(),
+    Settlement.updateMany({ userId, fromPerson: from }, { $set: { fromPerson: to } }).exec(),
+    Settlement.updateMany({ userId, toPerson: from }, { $set: { toPerson: to } }).exec(),
+  ]);
 }
 
 export async function getExcludedFromOverallSpend(userId: string): Promise<ExpenseCategory[]> {

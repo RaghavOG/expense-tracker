@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SettlementForm } from '@/components/balances/settlement-form';
+import { onExpensesChanged } from '@/lib/expense-events';
 import { formatCurrency } from '@/lib/format';
 import type { SettlementRecord } from '@/types/settlement';
 
@@ -40,9 +41,10 @@ export function BalanceView() {
 
   useEffect(() => {
     void load();
+    return onExpensesChanged(() => void load());
   }, [load]);
 
-  if (loading) {
+  if (loading && !data) {
     return <p className="text-sm text-muted-foreground">Loading balances…</p>;
   }
 
@@ -58,14 +60,12 @@ export function BalanceView() {
 
   return (
     <div className="space-y-4">
-      <SettlementForm initialData={data} onRecorded={() => void load()} />
-
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Your net position</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="font-display text-2xl tracking-tight">
+          <p className="font-display text-4xl font-extrabold tabular-nums tracking-tight">
             {yourNet >= 0 ? '+' : ''}
             {formatCurrency(yourNet)}
           </p>
@@ -118,6 +118,8 @@ export function BalanceView() {
           )}
         </CardContent>
       </Card>
+
+      <SettlementForm initialData={data} onRecorded={() => void load()} />
     </div>
   );
 }

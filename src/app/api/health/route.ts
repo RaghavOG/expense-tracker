@@ -1,6 +1,9 @@
 import { connectDB } from '@/server/db';
 import mongoose from 'mongoose';
 
+/** Without this Next.js runs the check once at build time and serves that answer forever. */
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   const checks: Record<string, string> = {
     app: 'ok',
@@ -13,7 +16,9 @@ export async function GET() {
     checks.mongodb =
       mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
   } catch (e) {
-    checks.mongodb = e instanceof Error ? e.message : 'error';
+    // Public endpoint: driver messages can name the database host, so keep them in the logs.
+    console.error('[health] mongodb', e);
+    checks.mongodb = 'error';
   }
 
   const healthy = checks.mongodb === 'connected';

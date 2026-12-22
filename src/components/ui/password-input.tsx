@@ -14,14 +14,13 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, InputProps>(
         <Input
           ref={ref}
           type={visible ? 'text' : 'password'}
-          className={cn('pr-10', className)}
+          className={cn('pr-12', className)}
           {...props}
         />
         <button
           type="button"
-          tabIndex={-1}
           onClick={() => setVisible((v) => !v)}
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:text-foreground"
+          className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-2.5 text-muted-foreground hover:text-foreground"
           aria-label={visible ? 'Hide password' : 'Show password'}
         >
           {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

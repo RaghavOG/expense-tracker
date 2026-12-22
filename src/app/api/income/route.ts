@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { jsonError, jsonOk } from '@/lib/api-response';
+import { endOfMonth, startOfMonth } from '@/lib/expense-dates';
 import { getApiSession, unauthorizedResponse } from '@/lib/auth/api-session';
 import { CreateIncomeSchema } from '@/server/schemas/income.schema';
 import { createIncome, listIncome } from '@/server/services/income.service';
@@ -16,8 +17,8 @@ export async function GET(request: Request) {
 
     if (month === 'current') {
       const now = new Date();
-      from = new Date(now.getFullYear(), now.getMonth(), 1);
-      to = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+      from = startOfMonth(now);
+      to = endOfMonth(now);
     }
 
     const income = await listIncome(session.userId, { from, to });

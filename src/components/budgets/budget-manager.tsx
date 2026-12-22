@@ -94,7 +94,7 @@ export function BudgetManager() {
               <Label htmlFor="budget-scope">Budget scope</Label>
               <select
                 id="budget-scope"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                className="flex h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
               >

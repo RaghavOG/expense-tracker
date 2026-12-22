@@ -5,6 +5,7 @@ import {
   computeNetBalances,
   computePairwiseDebts,
 } from '@/lib/ledgerEngine';
+import { personMatchesSelf } from '@/lib/person-match';
 import { getAllResolvedForUser } from '@/server/services/expense.service';
 import { listSettlements } from '@/server/services/settlement.service';
 
@@ -15,7 +16,7 @@ export async function GET() {
 
     const perspective = session.displayName;
     const expenses = await getAllResolvedForUser(session.userId);
-    const settlements = await listSettlements(session.userId);
+    const settlements = await listSettlements(session.userId, 0);
 
     let balances = computeNetBalances(expenses);
     balances = applySettlementsToBalances(
@@ -30,11 +31,11 @@ export async function GET() {
     const debts = computePairwiseDebts(balances);
 
     const owesYou = debts
-      .filter((d) => d.to === perspective)
+      .filter((d) => personMatchesSelf(d.to, perspective))
       .map((d) => ({ person: d.from, amount: d.amount }));
 
     const youOwe = debts
-      .filter((d) => d.from === perspective)
+      .filter((d) => personMatchesSelf(d.from, perspective))
       .map((d) => ({ person: d.to, amount: d.amount }));
 
     return jsonOk({

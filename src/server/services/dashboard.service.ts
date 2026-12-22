@@ -35,7 +35,7 @@ export const getHomeDashboard = cache(
     const [recentExpenses, monthExpenses, monthIncomeList, excluded] = await Promise.all([
       listRecentExpenses(userId, 25),
       listExpensesForMonth(userId, monthStart, monthEnd),
-      listIncome(userId, { from: monthStart, to: monthEnd, limit: 50 }),
+      listIncome(userId, { from: monthStart, to: monthEnd, limit: 0 }),
       getExcludedFromOverallSpend(userId),
     ]);
 

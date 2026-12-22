@@ -1,3 +1,4 @@
+import { isValidObjectId } from 'mongoose';
 import { connectDB } from '@/server/db';
 import { Settlement, type ISettlement } from '@/server/models/settlement.model';
 import { CreateSettlementSchema } from '@/server/schemas/settlement.schema';
@@ -43,6 +44,7 @@ export async function listSettlements(userId: string, limit = 50): Promise<Settl
 
 export async function deleteSettlement(userId: string, id: string): Promise<boolean> {
   await connectDB();
+  if (!isValidObjectId(id)) return false;
   const result = await Settlement.deleteOne({ _id: id, userId });
   return result.deletedCount > 0;
 }
